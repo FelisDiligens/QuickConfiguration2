@@ -917,11 +917,42 @@
         "removedGameArchivesText_zero": "Keine Archive des Spiels wurden von der Liste entfernt"
       }
     },
+    "downloadsTab": {
+      "title": "Downloads",
+      "summary": "{{ongoing}} aktiv, {{completed}} abgeschlossen",
+      "table": {
+        "header": {
+          "fileName": "Dateiname",
+          "fileVersion": "Version",
+          "fileSize": "Dateigröße",
+          "fileTime": "Datum",
+          "actions": "Aktionen"
+        },
+        "actionInstall": "Installieren",
+        "actionDelete": "Löschen",
+        "actionShowInFolder": "Im Explorer öffnen",
+        "deleteConfirmTitle": "Download löschen",
+        "deleteConfirmText": "Soll die Datei {{fileName}} wirklich gelöscht werden?",
+        "statusDownloading": "Wird heruntergeladen",
+        "statusWaiting": "Wartet auf Eingabe",
+        "statusFailed": "Fehlgeschlagen",
+        "statusDownloaded": "Heruntergeladen",
+        "statusInstalled": "Installiert"
+      },
+      "toasts": {
+        "downloadStarted": "Download gestartet",
+        "downloadCompleted": "Download abgeschlossen",
+        "downloadFailed": "Download fehlgeschlagen"
+      }
+    },
     "settingsTab": {
       "title": "Einstellungen",
       "interfaceGroup": "Oberfläche",
       "nexusmodsGroup": "NexusMods-Integration",
       "downloadsFolder": "Downloads-Ordner",
+      "preferredCdn": "Bevorzugter CDN-Server",
+      "preferredCdnAskAgain": "Kein Server ausgewählt – beim nächsten Download wird erneut gefragt",
+      "preferredCdnClear": "Zurücksetzen",
       "associateNxmUrl": "\"Mod Manager Download\" Links mit dieser App öffnen",
       "associateNxmUrlSubtitle": "Das registriert die App als Handler für nxm:// URLs.",
       "showNexusModsTitle": "Modtitel von NexusMods anzeigen, wenn verfügbar",

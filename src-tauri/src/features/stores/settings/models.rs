@@ -65,6 +65,9 @@ pub struct ModManagerSettings {
     pub download_path: String,
     /// Display NexusMods titles instead of mod names if available. User-preference.
     pub show_nexus_mods_title: bool,
+    /// Preferred CDN server (short name) to use for NexusMods downloads. If not set, the user is asked every time.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preferred_cdn_selection: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Clone, Type)]
@@ -134,6 +137,7 @@ impl Default for ModManagerSettings {
                 .to_string_lossy()
                 .to_string(),
             show_nexus_mods_title: true,
+            preferred_cdn_selection: None,
         }
     }
 }

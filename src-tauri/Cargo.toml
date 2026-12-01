@@ -67,6 +67,7 @@ semver = "1.0.28"
 normalize-path = "0.2.2"
 content_disposition = "0.4.0"
 dunce = "1"
+sha2 = "0.11.3"
 
 [dev-dependencies]
 mockall = "0.15.0"

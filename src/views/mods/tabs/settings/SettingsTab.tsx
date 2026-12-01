@@ -7,6 +7,7 @@ import {
 import { AnyError, commandErrorToString } from "@/commands/errors";
 import Mods from "@/commands/mods";
 import {
+  ActionRow,
   ComboRow,
   PageAlert,
   PathEntryRow,
@@ -22,6 +23,7 @@ import {
   useResourceListStore,
 } from "@/stores/resourceList";
 import { useSettingsStore } from "@/stores/settings";
+import { Button } from "react-bootstrap";
 import { Trans, useTranslation } from "react-i18next";
 
 export default function SettingsTab() {
@@ -193,6 +195,27 @@ export default function SettingsTab() {
           }
           onValidate={commands.isDirectory}
         />
+        <ActionRow
+          title={t("mods.settingsTab.preferredCdn")}
+          subtitle={
+            settings.preferredCdnSelection ??
+            t("mods.settingsTab.preferredCdnAskAgain")
+          }
+        >
+          <Button
+            variant="outline-danger"
+            size="sm"
+            disabled={!settings.preferredCdnSelection}
+            onClick={() =>
+              setSettings((settings) => ({
+                ...settings,
+                preferredCdnSelection: null,
+              }))
+            }
+          >
+            {t("mods.settingsTab.preferredCdnClear")}
+          </Button>
+        </ActionRow>
         <SwitchRow
           title={t("mods.settingsTab.associateNxmUrl")}
           subtitle={t("mods.settingsTab.associateNxmUrlSubtitle")}

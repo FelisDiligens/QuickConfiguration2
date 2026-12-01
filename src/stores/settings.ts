@@ -47,6 +47,7 @@ export const useSettingsStore = create<SettingsStore>()((set, get) => ({
     compareFiles: "auto",
     downloadPath: "",
     showNexusModsTitle: true,
+    preferredCdnSelection: null,
   },
   migratedFromV1: null,
   prereleaseDismissed: null,

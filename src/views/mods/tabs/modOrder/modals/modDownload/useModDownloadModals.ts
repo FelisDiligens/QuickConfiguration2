@@ -1,73 +1,27 @@
 import {
-  commands,
-  events,
-  ManagedMod,
-  NexusModsDownloadLink,
-  NexusModsModFile,
-  NexusModsModFiles,
+  type DownloadSource,
+  type NexusModsDownloadLink,
+  type NexusModsModFiles,
 } from "@/commands/bindings";
-import { AnyError, commandErrorToString } from "@/commands/errors";
+import { type AnyError } from "@/commands/errors";
 import NexusMods from "@/commands/nexusmods";
-import { errorModal, loadingModal, openModal } from "@/hooks/useModal";
+import { errorModal, loadingModal } from "@/hooks/useModal";
 import { addToast } from "@/hooks/useToasts";
-import * as nexusmodsApi from "@/services/nexusmods";
+import { downloadService } from "@/services/downloads";
 import { useModsStore } from "@/stores/mods";
 import {
   nexusmodsStoreAccountSync,
   useNexusModsStore,
 } from "@/stores/nexusmods";
 import { useSettingsStore } from "@/stores/settings";
-import { formatBytes } from "@/utils";
 import { canUserDownloadDirectly, parseNexusModsUrl } from "@/utils/nexusmods";
-import { UnlistenFn } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-shell";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import ChooseCDNLinkModal from "./ChooseCDNLinkModal";
-import PickModFileModal from "./PickModFileModal";
 
-type ModDetails = Awaited<ReturnType<typeof nexusmodsApi.retrieveModinfo>>;
-
-interface DownloadSource {
-  gameDomain: string;
-  gameScopedId: number;
-  fileId: number;
-  url: string;
-}
-
-export function useModDownloadModals(options: {
-  onNotLoggedIn?: () => void;
-  onInstallMod: (
-    filePath: string,
-    partialModDetails: Partial<ManagedMod>,
-    updateModKey?: string,
-  ) => void;
-}) {
+export function useModDownloadModals(options: { onNotLoggedIn?: () => void }) {
   const { t } = useTranslation();
   const isPendingRef = useRef(false);
-
-  async function chooseCdnLink(cdnLinks: NexusModsDownloadLink[]) {
-    const cdnLink = await openModal(ChooseCDNLinkModal, { links: cdnLinks });
-    if (cdnLink) {
-      return cdnLink.uri;
-    } else {
-      isPendingRef.current = false;
-      return undefined;
-    }
-  }
-
-  async function chooseModFileToDownload(
-    modTitle: string,
-    modFiles: NexusModsModFiles,
-  ): Promise<NexusModsModFile | undefined> {
-    const file = await openModal(PickModFileModal, { modTitle, modFiles });
-    if (file) {
-      return file;
-    } else {
-      isPendingRef.current = false;
-      return undefined;
-    }
-  }
 
   async function loadApiKey() {
     // Is API key loaded?
@@ -103,6 +57,49 @@ export function useModDownloadModals(options: {
     return account;
   }
 
+  const openFilesPageInBrowser = async (
+    gameDomain: string,
+    gameScopedId: number,
+  ) => {
+    const filesUrl = `https://www.nexusmods.com/${gameDomain}/mods/${gameScopedId}?tab=files`;
+    addToast(
+      t("mods.modOrderTab.toasts.openingFilesPage"),
+      filesUrl,
+      "secondary",
+    );
+    await open(filesUrl);
+  };
+
+  /**
+   * Chooses a CDN link to download from: the preferred CDN from the settings if it
+   * matches, a single link directly, or a queued user intervention otherwise.
+   * When the user picks a link, the choice is saved as the new preferred CDN.
+   * Returns `undefined` when the user cancelled.
+   */
+  async function chooseCdnLink(
+    cdnLinks: NexusModsDownloadLink[],
+    downloadId: string,
+  ): Promise<NexusModsDownloadLink | undefined> {
+    const preferred =
+      useSettingsStore.getState().modManager.preferredCdnSelection;
+    const preferredLink = preferred
+      ? cdnLinks.find((link) => link.shortName === preferred)
+      : undefined;
+    if (preferredLink) return preferredLink;
+    if (cdnLinks.length === 1) return cdnLinks[0];
+
+    const choice = await downloadService.enqueueIntervention(downloadId, {
+      type: "pick-cdn",
+      links: cdnLinks,
+    });
+    if (!choice) return undefined;
+    useSettingsStore.getState().setModManagerSettings((settings) => ({
+      ...settings,
+      preferredCdnSelection: choice.shortName,
+    }));
+    return choice;
+  }
+
   const requestDownloadLinks = async (nxmLink: string) => {
     if (!(await checkApiKey())) return;
     isPendingRef.current = true;
@@ -117,9 +114,12 @@ export function useModDownloadModals(options: {
       });
 
       const resp = await NexusMods.extractDetailsFromNxmUrl(nxmLink);
-      const downloadSource: DownloadSource = {
-        ...resp,
-        url: `https://www.nexusmods.com/${resp.gameDomain}/mods/${resp.gameScopedId}`,
+      const source: DownloadSource = {
+        nexusMods: {
+          gameDomain: resp.gameDomain,
+          gameScopedId: resp.gameScopedId,
+          fileId: resp.fileId,
+        },
       };
       const cdnLinks = await NexusMods.api.nxmRequestDownloadLinks(
         apiKey,
@@ -130,37 +130,28 @@ export function useModDownloadModals(options: {
       if (!cdnLinks || cdnLinks.length == 0) {
         throw new Error("Didn't get any CDN links from API");
       }
-      let cdnLink: string | undefined;
-      if (cdnLinks.length > 1) {
-        cdnLink = await chooseCdnLink(cdnLinks);
-      } else {
-        cdnLink = cdnLinks[0].uri;
-      }
-      if (cdnLink) await downloadMod(cdnLink, downloadSource);
+
+      const downloadId = crypto.randomUUID();
+      const cdnLink = await chooseCdnLink(cdnLinks, downloadId);
+      if (!cdnLink) return; // Cancelled: no download, no toast.
+
+      downloadService.startDownload({
+        id: downloadId,
+        url: cdnLink.uri,
+        source,
+      });
     } catch (error) {
       console.error(error);
       void errorModal({ reason: error as AnyError });
-      isPendingRef.current = false;
     } finally {
+      isPendingRef.current = false;
       await loadingModalState.close();
     }
   };
 
-  const openFilesPageInBrowser = async (
-    gameDomain: string,
-    gameScopedId: number,
-  ) => {
-    const filesUrl = `https://www.nexusmods.com/${gameDomain}/mods/${gameScopedId}?tab=files`;
-    addToast(
-      t("mods.modOrderTab.toasts.openingFilesPage"),
-      filesUrl,
-      "secondary",
-    );
-    await open(filesUrl);
-  };
-
   const updateMod = async (modKey: string) => {
     if (isPendingRef.current) return;
+    isPendingRef.current = true;
 
     const loadingModalState = loadingModal();
     try {
@@ -223,6 +214,8 @@ export function useModDownloadModals(options: {
         latestFileId = modfile?.latestFile?.fileId;
       }
 
+      const downloadId = crypto.randomUUID();
+      let fileName: string | undefined = undefined;
       if (
         mod.nexusFileId == null ||
         modfile?.fileId !== mod.nexusFileId ||
@@ -231,27 +224,28 @@ export function useModDownloadModals(options: {
         console.log(
           `Couldn't determine latest file of mod '${mod.title}' (nexusFileId: ${mod.nexusFileId}), asking the user which file to download instead`,
         );
-        isPendingRef.current = true;
-        const file = await chooseModFileToDownload(
-          mod.title,
-          await fetchModFiles(),
-        );
-        if (!file) return;
+        const file = await downloadService.enqueueIntervention(downloadId, {
+          type: "pick-file",
+          modTitle: mod.title,
+          modFiles: await fetchModFiles(),
+        });
+        if (!file) return; // Cancelled: no download, no toast.
         latestFileId = file.fileId;
+        fileName = file.name;
       }
 
-      // Download new mod file:
+      // Request CDN links for the new mod file:
 
-      isPendingRef.current = true;
       loadingModalState.open({
         label: t("mods.modOrderTab.progress.requestingCdnLinks"),
       });
 
-      const downloadSource: DownloadSource = {
-        gameDomain,
-        gameScopedId,
-        fileId: latestFileId,
-        url: `https://www.nexusmods.com/${gameDomain}/mods/${gameScopedId}`,
+      const source: DownloadSource = {
+        nexusMods: {
+          gameDomain,
+          gameScopedId,
+          fileId: latestFileId,
+        },
       };
 
       const cdnLinks = await NexusMods.api.requestDownloadLinks(
@@ -265,96 +259,20 @@ export function useModDownloadModals(options: {
       if (!cdnLinks || cdnLinks.length == 0) {
         throw new Error("Didn't get any CDN links from API");
       }
-      let cdnLink: string | undefined;
-      if (cdnLinks.length > 1) {
-        cdnLink = await chooseCdnLink(cdnLinks);
-      } else {
-        cdnLink = cdnLinks[0].uri;
-      }
-      if (cdnLink) await downloadMod(cdnLink, downloadSource, mod.key);
-    } catch (error) {
-      console.error(error);
-      void errorModal({ reason: error as AnyError });
-      isPendingRef.current = false;
-    } finally {
-      await loadingModalState.close();
-    }
-  };
 
-  const downloadMod = async (
-    downloadLink: string,
-    downloadSource: DownloadSource,
-    updateModKey?: string,
-  ) => {
-    let unlisten: UnlistenFn | undefined = undefined;
-    isPendingRef.current = true;
+      const cdnLink = await chooseCdnLink(cdnLinks, downloadId);
+      if (!cdnLink) return; // Cancelled: no download, no toast.
 
-    const loadingModalState = loadingModal();
-    try {
-      const downloadPath = useSettingsStore.getState().modManager.downloadPath;
-      if (!downloadPath) throw new Error("Download path not set");
-
-      loadingModalState.open({
-        label: t("mods.modOrderTab.progress.downloadingMod"),
+      downloadService.startDownload({
+        id: downloadId,
+        url: cdnLink.uri,
+        source,
+        fileName,
       });
-
-      unlisten = await events.downloadProgress.listen((event) => {
-        const downloaded = formatBytes(parseInt(event.payload.downloadedBytes));
-        const total = formatBytes(parseInt(event.payload.totalBytes));
-        const percent = event.payload.percent * 100;
-        loadingModalState.update({
-          label: t("mods.modOrderTab.progress.downloadingModWithProgress", {
-            downloaded,
-            total,
-            percent: Math.round(percent),
-          }),
-          progress: percent,
-        });
-      });
-
-      const downloadedFile = await commands.downloadWithProgress(
-        downloadLink,
-        downloadPath,
-      );
-      console.log("Downloaded:", downloadedFile);
-
-      let modDetails: ModDetails | undefined = undefined;
-      try {
-        const apiKey = await loadApiKey();
-        if (!apiKey) throw new Error("API key is not set");
-
-        const ids = parseNexusModsUrl(downloadSource.url);
-        if (!ids) throw new Error("URL could not be parsed");
-
-        modDetails = await nexusmodsApi.retrieveModinfo(
-          apiKey,
-          ids.gameDomain,
-          ids.gameScopedId,
-          downloadSource.fileId,
-        );
-      } catch (error) {
-        console.error(
-          "Failed to retrieve additional information from API:",
-          commandErrorToString(error as AnyError),
-        );
-      }
-
-      await loadingModalState.close();
-      options.onInstallMod(
-        downloadedFile,
-        {
-          title: modDetails?.modinfo.name || undefined,
-          version: modDetails?.modfile?.version || modDetails?.modinfo.version,
-          url: downloadSource.url,
-          nexusFileId: downloadSource.fileId,
-        },
-        updateModKey,
-      );
     } catch (error) {
       console.error(error);
       void errorModal({ reason: error as AnyError });
     } finally {
-      if (unlisten) unlisten();
       isPendingRef.current = false;
       await loadingModalState.close();
     }

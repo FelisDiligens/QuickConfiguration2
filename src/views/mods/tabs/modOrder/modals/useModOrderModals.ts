@@ -1,3 +1,4 @@
+import Downloads from "@/commands/downloads";
 import useListen from "@/hooks/useListen";
 import { modsEventBus } from "@/services/mods";
 import { nxmLinksQueueService } from "@/services/nxm";
@@ -49,11 +50,6 @@ export default function useModOrderModals() {
     isPendingRef: isDownloadPending,
   } = useModDownloadModals({
     onNotLoggedIn: () => showLoggedOutModal().catch(console.error),
-    onInstallMod: (filePath, partialModDetails, updateModKey) => {
-      installFromFileWithPath(filePath, partialModDetails, updateModKey).catch(
-        console.error,
-      );
-    },
   });
   const {
     installFromFile,
@@ -86,7 +82,15 @@ export default function useModOrderModals() {
               message.path,
               message.details,
               message.updateModKey,
-            ).catch(console.error);
+            )
+              .then((installed) => {
+                if (installed && message.downloadId)
+                  return Downloads.setDownloadStatus(
+                    message.downloadId,
+                    "installed",
+                  );
+              })
+              .catch(console.error);
             break;
           case "mods-install-from-paths":
             installFromPaths(message.paths, message.details).catch(

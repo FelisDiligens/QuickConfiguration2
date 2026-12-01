@@ -1,5 +1,6 @@
 pub mod archive2;
 pub mod args;
+pub mod downloads;
 pub mod game;
 pub mod github;
 pub mod linkhandler;

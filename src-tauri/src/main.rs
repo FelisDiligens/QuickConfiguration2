@@ -121,7 +121,11 @@ fn main() {
             commands::translations::load_all_translation_metadata,
             commands::translations::check_for_translation_updates,
             commands::translations::download_translations,
-            commands::download::download_with_progress,
+            commands::downloads::download::download_with_progress,
+            commands::downloads::downloads_get_downloads,
+            commands::downloads::downloads_add_download,
+            commands::downloads::downloads_set_download_status,
+            commands::downloads::downloads_delete_download,
             commands::fs::remove_file,
             commands::fs::is_filename_valid,
             commands::fs::is_path_valid,
@@ -133,7 +137,8 @@ fn main() {
             features::mods::deployment::ModsDeployProgress,
             features::mods::legacy::ModsMigrationProgress,
             commands::nxm::NXMNewLink,
-            commands::download::DownloadProgress,
+            commands::downloads::download::DownloadProgress,
+            commands::downloads::DownloadsChanged,
         ])
         // Tell Tauri Specta to prefer throwing errors in commands instead of returning a `Result<T, E>` union type:
         // (this is more in line with JavaScript's error handling)

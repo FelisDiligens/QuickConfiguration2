@@ -1,0 +1,331 @@
+import { commands, type Download, type ManagedMod } from "@/commands/bindings";
+import Downloads from "@/commands/downloads";
+import { type AnyError, commandErrorToString } from "@/commands/errors";
+import { useDownloads } from "@/hooks/downloads";
+import { confirmModal, errorModal } from "@/hooks/useModal";
+import { modsEventBus } from "@/services/mods";
+import { type OngoingDownload } from "@/services/downloads";
+import { useNexusModsStore } from "@/stores/nexusmods";
+import { formatBytes } from "@/utils";
+import {
+  type DownloadRow,
+  formatDownloadDate,
+  sortDownloadRows,
+} from "@/utils/downloads";
+import { css } from "@emotion/react";
+import {
+  faCheck,
+  faCircleExclamation,
+  faDownload,
+  faFolderOpen,
+  faHourglassHalf,
+  faSpinner,
+  faTrash,
+} from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { dirname } from "@tauri-apps/api/path";
+import { memo, useEffect, useMemo, useState } from "react";
+import { Button, OverlayTrigger, Table, Tooltip } from "react-bootstrap";
+import { useTranslation } from "react-i18next";
+
+type FileSizes = ReadonlyMap<string, number>;
+
+function getModFileVersion(download: OngoingDownload | Download) {
+  const source = download.source?.nexusMods;
+  if (!source) return undefined;
+  return useNexusModsStore.getState().getModfile(source)?.version;
+}
+
+function installDownload(download: Download) {
+  const source = download.source?.nexusMods;
+  const modfile = source
+    ? useNexusModsStore.getState().getModfile(source)
+    : undefined;
+  const details: Partial<ManagedMod> = {
+    ...(source
+      ? {
+          url: `https://www.nexusmods.com/${source.gameDomain}/mods/${source.gameScopedId}`,
+          nexusFileId: source.fileId,
+        }
+      : {}),
+    ...(modfile?.name ? { title: modfile.name } : {}),
+    ...(modfile?.version ? { version: modfile.version } : {}),
+  };
+  modsEventBus.emitInstallModFromFileWithPath(
+    download.filePath,
+    details,
+    undefined,
+    download.id,
+  );
+}
+
+async function deleteDownload(
+  download: Download,
+  t: ReturnType<typeof useTranslation>["t"],
+) {
+  const ok = await confirmModal({
+    title: t("mods.downloadsTab.table.deleteConfirmTitle"),
+    children: t("mods.downloadsTab.table.deleteConfirmText", {
+      fileName: download.fileName,
+    }),
+  });
+  if (!ok) return;
+  try {
+    await Downloads.deleteDownload(download.id, true);
+  } catch (error) {
+    console.error(error);
+    void errorModal({ reason: error as AnyError });
+  }
+}
+
+async function showInFolder(filePath: string) {
+  try {
+    await commands.openPathInFileExplorer(await dirname(filePath));
+  } catch (error) {
+    console.error(error);
+    void errorModal({ reason: error as AnyError });
+  }
+}
+
+const DownloadRow = memo(function DownloadRow(
+  props: DownloadRow & { fileSizes: FileSizes },
+) {
+  const { t } = useTranslation();
+  const { fileSizes } = props;
+
+  let statusIcon: React.ReactNode;
+  let fileName: string;
+  let fileVersion: string;
+  let fileSize: string;
+  let fileTime: string;
+  let actions: React.ReactNode = null;
+
+  if (props.kind === "ongoing") {
+    const download = props.download;
+    fileName = download.fileName ?? download.url;
+    fileVersion = getModFileVersion(download) ?? "—";
+    if (download.error) {
+      statusIcon = (
+        <FontAwesomeIcon
+          icon={faCircleExclamation}
+          css={css`color: var(--bs-danger);`}
+        />
+      );
+    } else if (download.waitingForIntervention) {
+      statusIcon = (
+        <FontAwesomeIcon
+          icon={faHourglassHalf}
+          css={css`color: var(--bs-warning);`}
+        />
+      );
+    } else {
+      statusIcon = <FontAwesomeIcon icon={faSpinner} spin />;
+    }
+    fileSize = download.progress
+      ? `${Math.round(download.progress.percent * 100)}% (${formatBytes(
+          Number.parseInt(download.progress.downloadedBytes, 10),
+        )} / ${formatBytes(Number.parseInt(download.progress.totalBytes, 10))})`
+      : "—";
+    fileTime = new Date(download.startedAt).toLocaleString();
+  } else {
+    const download = props.download;
+    fileName = download.fileName;
+    fileVersion = getModFileVersion(download) ?? "—";
+    statusIcon =
+      download.status === "installed" ? (
+        <FontAwesomeIcon icon={faCheck} css={css`color: var(--bs-success);`} />
+      ) : (
+        <FontAwesomeIcon icon={faDownload} />
+      );
+    const size = fileSizes.get(download.filePath);
+    fileSize = size != null ? formatBytes(size) : "—";
+    fileTime = formatDownloadDate(download.downloadedDate);
+    actions = (
+      <>
+        {download.status === "downloaded" && (
+          <OverlayTrigger
+            placement="top"
+            overlay={
+              <Tooltip>{t("mods.downloadsTab.table.actionInstall")}</Tooltip>
+            }
+          >
+            <Button
+              variant="outline-primary"
+              size="sm"
+              onClick={() => installDownload(download)}
+            >
+              <FontAwesomeIcon icon={faDownload} />
+            </Button>
+          </OverlayTrigger>
+        )}
+        <OverlayTrigger
+          placement="top"
+          overlay={
+            <Tooltip>{t("mods.downloadsTab.table.actionShowInFolder")}</Tooltip>
+          }
+        >
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            onClick={() => void showInFolder(download.filePath)}
+          >
+            <FontAwesomeIcon icon={faFolderOpen} />
+          </Button>
+        </OverlayTrigger>
+        <OverlayTrigger
+          placement="top"
+          overlay={
+            <Tooltip>{t("mods.downloadsTab.table.actionDelete")}</Tooltip>
+          }
+        >
+          <Button
+            variant="outline-danger"
+            size="sm"
+            onClick={() => void deleteDownload(download, t)}
+          >
+            <FontAwesomeIcon icon={faTrash} />
+          </Button>
+        </OverlayTrigger>
+      </>
+    );
+  }
+
+  const statusTooltip =
+    props.kind === "ongoing"
+      ? props.download.error
+        ? t("mods.downloadsTab.table.statusFailed")
+        : props.download.waitingForIntervention
+          ? t("mods.downloadsTab.table.statusWaiting")
+          : t("mods.downloadsTab.table.statusDownloading")
+      : props.download.status === "installed"
+        ? t("mods.downloadsTab.table.statusInstalled")
+        : t("mods.downloadsTab.table.statusDownloaded");
+
+  return (
+    <tr>
+      <td className="center">
+        <OverlayTrigger
+          placement="top"
+          overlay={<Tooltip>{statusTooltip}</Tooltip>}
+        >
+          <span>{statusIcon}</span>
+        </OverlayTrigger>
+      </td>
+      <td className="expand">{fileName}</td>
+      <td className="center">{fileVersion}</td>
+      <td className="center">{fileSize}</td>
+      <td className="center">{fileTime}</td>
+      <td>{actions}</td>
+    </tr>
+  );
+});
+
+export default function DownloadsTable() {
+  const { t } = useTranslation();
+  const { downloads, ongoing } = useDownloads();
+  const [fileSizes, setFileSizes] = useState<FileSizes>(new Map());
+
+  useEffect(() => {
+    let cancelled = false;
+    const paths = [
+      ...new Set(
+        downloads
+          .map((download) => download.filePath)
+          .filter((path) => !fileSizes.has(path)),
+      ),
+    ];
+    if (paths.length === 0) return;
+    void Promise.all(
+      paths.map(async (path) => {
+        try {
+          return [path, Number(await commands.getFileSize(path))] as const;
+        } catch (error) {
+          console.error(
+            `Couldn't get file size of ${path}:`,
+            commandErrorToString(error as AnyError),
+          );
+          return null;
+        }
+      }),
+    ).then((entries) => {
+      if (cancelled) return;
+      const valid = entries.filter((entry) => entry !== null);
+      if (valid.length > 0)
+        setFileSizes((prev) => new Map([...prev, ...valid]));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [downloads, fileSizes]);
+
+  const rows = useMemo(
+    () => sortDownloadRows(ongoing, downloads),
+    [ongoing, downloads],
+  );
+
+  return (
+    <div
+      css={css`
+        display: flex;
+        flex-direction: column;
+        flex-grow: 1;
+        flex-shrink: 1;
+        overflow-x: auto;
+        padding: 0;
+      `}
+    >
+      <Table
+        hover
+        size="sm"
+        css={css`
+          white-space: nowrap;
+          & td, & th {
+            padding: 5px 10px;
+            vertical-align: middle;
+          }
+          & td.center, & th.center {
+            text-align: center;
+          }
+          & td.expand, & th.expand {
+            width: 100%;
+          }
+          & tr:hover td {
+            background-color: var(--bs-table-hover-bg);
+          }
+        `}
+      >
+        <thead
+          css={css`
+            th {
+              font-weight: 600;
+              font-size: 0.8em;
+              opacity: 0.6;
+            }
+          `}
+        >
+          <tr>
+            <th></th>
+            <th className="expand">
+              {t("mods.downloadsTab.table.header.fileName")}
+            </th>
+            <th className="center">
+              {t("mods.downloadsTab.table.header.fileVersion")}
+            </th>
+            <th className="center">
+              {t("mods.downloadsTab.table.header.fileSize")}
+            </th>
+            <th className="center">
+              {t("mods.downloadsTab.table.header.fileTime")}
+            </th>
+            <th>{t("mods.downloadsTab.table.header.actions")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <DownloadRow key={row.download.id} {...row} fileSizes={fileSizes} />
+          ))}
+        </tbody>
+      </Table>
+    </div>
+  );
+}

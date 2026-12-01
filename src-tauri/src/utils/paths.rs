@@ -52,6 +52,11 @@ pub fn get_profiles_file_path() -> Option<PathBuf> {
     get_config_path().map(|config| config.join("profiles.json"))
 }
 
+/// Returns the path of the downloads json file.
+pub fn get_downloads_file_path() -> Option<PathBuf> {
+    get_config_path().map(|config| config.join("downloads.json"))
+}
+
 /// Returns the path of the folder containing all translations.
 pub fn get_translation_folder_path() -> Option<PathBuf> {
     get_config_path().map(|config| config.join("languages"))

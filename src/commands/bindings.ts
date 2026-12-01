@@ -428,8 +428,39 @@ async checkForTranslationUpdates(lastUpdated: string | null) : Promise<boolean> 
 async downloadTranslations() : Promise<string[]> {
     return await TAURI_INVOKE("download_translations");
 },
-async downloadWithProgress(downloadUrl: string, downloadFolder: string) : Promise<string> {
-    return await TAURI_INVOKE("download_with_progress", { downloadUrl, downloadFolder });
+/**
+ * Downloads a file from `download_url` into `download_folder` and returns the downloaded file path.
+ * 
+ * `id` is the unique ID of this download. It is included in every emitted `download-progress`
+ * event so the frontend can match progress events to this download.
+ */
+async downloadWithProgress(downloadUrl: string, downloadFolder: string, id: string) : Promise<string> {
+    return await TAURI_INVOKE("download_with_progress", { downloadUrl, downloadFolder, id });
+},
+/**
+ * Returns all completed downloads from downloads.json.
+ */
+async downloadsGetDownloads() : Promise<Downloads> {
+    return await TAURI_INVOKE("downloads_get_downloads");
+},
+/**
+ * Adds a completed download to downloads.json and emits a `downloads-changed` event.
+ */
+async downloadsAddDownload(id: string, filePath: string, source: DownloadSource | null) : Promise<Download> {
+    return await TAURI_INVOKE("downloads_add_download", { id, filePath, source });
+},
+/**
+ * Sets the status of a download in downloads.json and emits a `downloads-changed` event.
+ */
+async downloadsSetDownloadStatus(id: string, status: DownloadStatus) : Promise<null> {
+    return await TAURI_INVOKE("downloads_set_download_status", { id, status });
+},
+/**
+ * Removes a download from downloads.json, optionally deleting the downloaded file as well,
+ * and emits a `downloads-changed` event.
+ */
+async downloadsDeleteDownload(id: string, deleteFile: boolean) : Promise<null> {
+    return await TAURI_INVOKE("downloads_delete_download", { id, deleteFile });
 },
 async removeFile(path: string) : Promise<null> {
     return await TAURI_INVOKE("remove_file", { path });
@@ -450,6 +481,7 @@ async sanitizeFilename(filename: string, replacement: string) : Promise<string> 
 
 export const events = __makeEvents__<{
 downloadProgress: DownloadProgress,
+downloadsChanged: DownloadsChanged,
 modsDeployProgress: ModsDeployProgress,
 modsMigrationProgress: ModsMigrationProgress,
 nxmNewLink: NXMNewLink,
@@ -457,6 +489,7 @@ ssoAbort: NexusModsSSOAbort,
 ssoUpdate: NexusModsSSOUpdate
 }>({
 downloadProgress: "download-progress",
+downloadsChanged: "downloads-changed",
 modsDeployProgress: "mods-deploy-progress",
 modsMigrationProgress: "mods-migration-progress",
 nxmNewLink: "nxm-new-link",
@@ -556,7 +589,21 @@ export type DiagnosticIssue =
  */
 "unpacked-files"
 export type DirEntry = { type: "file"; path: string; name: string } | { type: "folder"; path: string; name: string; contents: DirEntry[] }
+export type Download = { id: string; fileName: string; filePath: string; sha256sum: string; downloadedDate: string; status: DownloadStatus; source?: DownloadSource | null }
+export type DownloadNexusModsSource = { 
+/**
+ * Game domain on NexusMods, e.g. "fallout76".
+ */
+gameDomain: string; 
+/**
+ * The mod's numeric ID on NexusMods, e.g. 1234.
+ */
+gameScopedId: number; fileId: number }
 export type DownloadProgress = { 
+/**
+ * Unique ID of the download this progress event belongs to.
+ */
+id: string; 
 /**
  * Number of downloaded bytes formatted as a string, because the numbers might get too large for Json/IPC.
  */
@@ -565,6 +612,10 @@ downloadedBytes: string;
  * Size of downloaded file in number of bytes formatted as a string, because the numbers might get too large for Json/IPC.
  */
 totalBytes: string; percent: number }
+export type DownloadSource = { nexusMods: DownloadNexusModsSource }
+export type DownloadStatus = "downloaded" | "installed"
+export type Downloads = { downloads: Download[] }
+export type DownloadsChanged = Downloads
 /**
  * Used for API requests only
  */
@@ -701,7 +752,11 @@ downloadPath: string;
 /**
  * Display NexusMods titles instead of mod names if available. User-preference.
  */
-showNexusModsTitle: boolean }
+showNexusModsTitle: boolean; 
+/**
+ * Preferred CDN server (short name) to use for NexusMods downloads. If not set, the user is asked every time.
+ */
+preferredCdnSelection?: string | null }
 /**
  * Progress updates emitted while deploying mods to the game folder.
  */

@@ -8,6 +8,7 @@ export type UIModsActionEvent =
       path: string;
       details: Partial<ManagedMod>;
       updateModKey?: string;
+      downloadId?: string;
     }
   | {
       type: "mods-install-from-paths";
@@ -93,12 +94,14 @@ export class ModsEventBus {
     path: string,
     details: Partial<ManagedMod>,
     updateModKey?: string,
+    downloadId?: string,
   ) {
     this.emitModsEvent({
       type: "mods-install-from-file-with-path",
       path,
       details,
       updateModKey,
+      downloadId,
     });
   }
 

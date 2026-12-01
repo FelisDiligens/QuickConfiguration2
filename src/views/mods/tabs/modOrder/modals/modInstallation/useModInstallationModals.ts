@@ -14,35 +14,38 @@ import { useTranslation } from "react-i18next";
 export function useModInstallationModals() {
   const { t } = useTranslation();
 
+  /** @returns whether the mod was actually installed (false when the user cancelled or an error occurred) */
   const openInstallModal = async (
     modDetails: ManagedMod,
     fileContents: DirEntry[],
     updateModKey?: string,
-  ) => {
+  ): Promise<boolean> => {
     const result = await openModal(ModInstallationDetailsModal, {
       mod: modDetails,
       updateModKey,
       fileContents,
     });
     if (result) {
-      await installMod(result.mod, result.paths);
+      return await installMod(result.mod, result.paths);
     } else {
       await abortInstallation();
+      return false;
     }
   };
 
   /** Copy file (or extract archive) into temporary directory */
-  const installFromFile = async () => {
+  const installFromFile = async (): Promise<boolean> => {
     try {
       const filePath = await dialog.open({
         directory: false,
         multiple: false,
       });
-      if (!filePath) return;
-      await installFromFileWithPath(filePath, {});
+      if (!filePath) return false;
+      return await installFromFileWithPath(filePath, {});
     } catch (error) {
       console.error(error);
       void errorModal({ reason: error as AnyError });
+      return false;
     }
   };
 
@@ -51,7 +54,7 @@ export function useModInstallationModals() {
     filePath: string,
     partialModDetails: Partial<ManagedMod>,
     updateModKey?: string,
-  ) => {
+  ): Promise<boolean> => {
     const loadingModalState = loadingModal();
     try {
       const modsPath = useProfilesStore.getState().getModsPath();
@@ -80,10 +83,11 @@ export function useModInstallationModals() {
       modDetails.options.rootFolder = rootFolder;
 
       await loadingModalState.close();
-      await openInstallModal(modDetails, fileContents, updateModKey);
+      return await openInstallModal(modDetails, fileContents, updateModKey);
     } catch (error) {
       console.error(error);
       void errorModal({ reason: error as AnyError });
+      return false;
     } finally {
       await loadingModalState.close();
     }
@@ -99,7 +103,7 @@ export function useModInstallationModals() {
   const installFromPaths = async (
     filePaths: string[],
     partialModDetails: Partial<ManagedMod>,
-  ) => {
+  ): Promise<boolean> => {
     const loadingModalState = loadingModal();
     try {
       const modsPath = useProfilesStore.getState().getModsPath();
@@ -149,24 +153,25 @@ export function useModInstallationModals() {
       modDetails.options.rootFolder = rootFolder;
 
       await loadingModalState.close();
-      await openInstallModal(modDetails, fileContents);
+      return await openInstallModal(modDetails, fileContents);
     } catch (error) {
       console.error(error);
       void errorModal({ reason: error as AnyError });
+      return false;
     } finally {
       await loadingModalState.close();
     }
   };
 
   /** Copy folder contents into temporary directory */
-  const installFromFolder = async () => {
+  const installFromFolder = async (): Promise<boolean> => {
     const loadingModalState = loadingModal();
     try {
       const folderPath = await dialog.open({
         directory: true,
         multiple: false,
       });
-      if (!folderPath) return;
+      if (!folderPath) return false;
 
       const modsPath = useProfilesStore.getState().getModsPath();
       const tmpPath = useProfilesStore.getState().getModsTmpPath();
@@ -190,10 +195,11 @@ export function useModInstallationModals() {
       modDetails.options.rootFolder = rootFolder;
 
       await loadingModalState.close();
-      await openInstallModal(modDetails, fileContents);
+      return await openInstallModal(modDetails, fileContents);
     } catch (error) {
       console.error(error);
       void errorModal({ reason: error as AnyError });
+      return false;
     } finally {
       await loadingModalState.close();
     }
@@ -203,7 +209,7 @@ export function useModInstallationModals() {
   const installMod = async (
     modDetails: ManagedMod,
     selectedPaths: string[],
-  ) => {
+  ): Promise<boolean> => {
     const loadingModalState = loadingModal();
     try {
       const modsPath = useProfilesStore.getState().getModsPath();
@@ -223,6 +229,7 @@ export function useModInstallationModals() {
       updateModsStore(update);
 
       addToast(t("mods.modOrderTab.toasts.modInstalled"), modDetails.title);
+      return true;
     } catch (error) {
       console.error(error);
       addToast(
@@ -230,6 +237,7 @@ export function useModInstallationModals() {
         t("common.error") + ": " + commandErrorToString(error as AnyError),
         "danger",
       );
+      return false;
     } finally {
       await loadingModalState.close();
     }

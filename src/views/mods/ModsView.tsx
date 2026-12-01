@@ -5,6 +5,7 @@ import {
 } from "@/components/boundaries";
 import { css } from "@emotion/react";
 import {
+  faDownload,
   faGear,
   faListCheck,
   faPuzzlePiece,
@@ -14,11 +15,12 @@ import { atom, useAtom } from "jotai";
 import { Tab, Tabs } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 import MigrationBoundary from "./legacy/MigrationBoundary";
+import DownloadsTab from "./tabs/downloads/DownloadsTab";
 import ModOrderTab from "./tabs/modOrder/ModOrderTab";
 import ResourceListTab from "./tabs/resourceList/ResourceListTab";
 import SettingsTab from "./tabs/settings/SettingsTab";
 
-type Tabs = "modorder" | "resourcelist" | "settings";
+type Tabs = "modorder" | "resourcelist" | "downloads" | "settings";
 export const activeTabAtom = atom<Tabs>("modorder");
 
 function ModsPageContainer({ children }: { children: React.ReactNode }) {
@@ -92,6 +94,17 @@ function SuspendedModsView() {
           }
         >
           <ResourceListTab />
+        </Tab>
+        <Tab
+          eventKey="downloads"
+          title={
+            <div css={css`white-space: nowrap;`}>
+              <FontAwesomeIcon icon={faDownload} />
+              &nbsp;{t("mods.downloadsTab.title")}
+            </div>
+          }
+        >
+          <DownloadsTab />
         </Tab>
         <Tab
           eventKey="settings"

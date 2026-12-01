@@ -1,5 +1,5 @@
 pub mod archive2;
-pub mod download;
+pub mod downloads;
 pub mod errors;
 pub mod fs;
 pub mod game;
