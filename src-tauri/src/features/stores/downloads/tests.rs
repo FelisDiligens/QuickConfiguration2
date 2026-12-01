@@ -23,6 +23,7 @@ fn test_downloads() -> Downloads {
                     file_id: 123,
                 },
             }),
+            mod_key: Some("mod-key-1".to_string()),
         }],
     }
 }
@@ -45,7 +46,8 @@ fn test_downloads_deserialize_from_json() {
                   "gameScopedId": 42,
                   "fileId": 123
                 }
-              }
+              },
+              "modKey": "mod-key-1"
             }
           ]
         }
@@ -79,6 +81,7 @@ fn test_downloads_serialize_deserialize_roundtrip() {
         serialized
             .contains(r#""nexusMods":{"gameDomain":"fallout76","gameScopedId":42,"fileId":123}"#)
     );
+    assert!(serialized.contains(r#""modKey":"mod-key-1""#));
 
     let reparsed: Downloads = serde_json::from_str(&serialized).unwrap();
     assert_eq!(reparsed, downloads);
@@ -86,14 +89,17 @@ fn test_downloads_serialize_deserialize_roundtrip() {
 }
 
 #[test]
-fn test_downloads_serialize_omits_missing_source() {
+fn test_downloads_serialize_omits_missing_source_and_mod_key() {
     let mut downloads = test_downloads();
     downloads.downloads[0].source = None;
+    downloads.downloads[0].mod_key = None;
 
     let serialized = serde_json::to_string(&downloads).unwrap();
     assert!(!serialized.contains("source"));
+    assert!(!serialized.contains("modKey"));
 
     let reparsed: Downloads = serde_json::from_str(&serialized).unwrap();
     assert_eq!(reparsed, downloads);
     assert_eq!(reparsed.downloads[0].source, None);
+    assert_eq!(reparsed.downloads[0].mod_key, None);
 }

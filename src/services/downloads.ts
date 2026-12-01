@@ -38,6 +38,7 @@ export interface OngoingDownload {
   url: string;
   fileName?: string | undefined;
   source?: DownloadSource | undefined;
+  modKey?: string | undefined;
   startedAt: number;
   progress?: DownloadProgress | undefined;
   waitingForIntervention?: boolean | undefined;
@@ -134,6 +135,7 @@ class DownloadService {
     source?: DownloadSource;
     fileName?: string;
     id?: string;
+    modKey?: string;
   }): string {
     const id = init.id ?? crypto.randomUUID();
     const ongoing: OngoingDownload = {
@@ -141,6 +143,7 @@ class DownloadService {
       url: init.url,
       fileName: init.fileName,
       source: init.source,
+      modKey: init.modKey,
       startedAt: Date.now(),
     };
     this.setState({ ongoing: [ongoing, ...this.ongoing] });
@@ -166,6 +169,7 @@ class DownloadService {
         download.id,
         filePath,
         download.source ?? null,
+        download.modKey ?? null,
       );
       addToast(
         t("mods.downloadsTab.toasts.downloadCompleted"),

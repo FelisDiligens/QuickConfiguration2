@@ -268,6 +268,7 @@ export function useModDownloadModals(options: { onNotLoggedIn?: () => void }) {
         url: cdnLink.uri,
         source,
         fileName,
+        modKey: mod.key,
       });
     } catch (error) {
       console.error(error);

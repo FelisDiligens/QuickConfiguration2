@@ -445,9 +445,10 @@ async downloadsGetDownloads() : Promise<Downloads> {
 },
 /**
  * Adds a completed download to downloads.json and emits a `downloads-changed` event.
+ * `mod_key` is the key of the mod this download belongs to, if known.
  */
-async downloadsAddDownload(id: string, filePath: string, source: DownloadSource | null) : Promise<Download> {
-    return await TAURI_INVOKE("downloads_add_download", { id, filePath, source });
+async downloadsAddDownload(id: string, filePath: string, source: DownloadSource | null, modKey: string | null) : Promise<Download> {
+    return await TAURI_INVOKE("downloads_add_download", { id, filePath, source, modKey });
 },
 /**
  * Sets the status of a download in downloads.json and emits a `downloads-changed` event.
@@ -589,7 +590,11 @@ export type DiagnosticIssue =
  */
 "unpacked-files"
 export type DirEntry = { type: "file"; path: string; name: string } | { type: "folder"; path: string; name: string; contents: DirEntry[] }
-export type Download = { id: string; fileName: string; filePath: string; sha256sum: string; downloadedDate: string; status: DownloadStatus; source?: DownloadSource | null }
+export type Download = { id: string; fileName: string; filePath: string; sha256sum: string; downloadedDate: string; status: DownloadStatus; source?: DownloadSource | null; 
+/**
+ * Key of the mod this download belongs to, if it was started from the update-mod flow.
+ */
+modKey?: string | null }
 export type DownloadNexusModsSource = { 
 /**
  * Game domain on NexusMods, e.g. "fallout76".

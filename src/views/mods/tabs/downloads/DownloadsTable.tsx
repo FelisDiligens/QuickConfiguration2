@@ -1,15 +1,20 @@
 import { commands, type Download, type ManagedMod } from "@/commands/bindings";
 import Downloads from "@/commands/downloads";
 import { type AnyError, commandErrorToString } from "@/commands/errors";
+import { FlexRow } from "@/components/common";
 import { useDownloads } from "@/hooks/downloads";
+import useModinfos from "@/hooks/nexusmods/useModinfos";
 import { confirmModal, errorModal } from "@/hooks/useModal";
 import { modsEventBus } from "@/services/mods";
 import { type OngoingDownload } from "@/services/downloads";
+import { useModsStore } from "@/stores/mods";
 import { useNexusModsStore } from "@/stores/nexusmods";
 import { formatBytes } from "@/utils";
+import type { ModFilesMap } from "@/utils/nexusmods";
 import {
   type DownloadRow,
   formatDownloadDate,
+  resolveModKeyForDownload,
   sortDownloadRows,
 } from "@/utils/downloads";
 import { css } from "@emotion/react";
@@ -30,10 +35,13 @@ import { useTranslation } from "react-i18next";
 
 type FileSizes = ReadonlyMap<string, number>;
 
-function getModFileVersion(download: OngoingDownload | Download) {
+function getModFileVersion(
+  download: OngoingDownload | Download,
+  modfiles: ModFilesMap,
+) {
   const source = download.source?.nexusMods;
   if (!source) return undefined;
-  return useNexusModsStore.getState().getModfile(source)?.version;
+  return modfiles.get(source)?.version;
 }
 
 function installDownload(download: Download) {
@@ -51,10 +59,14 @@ function installDownload(download: Download) {
     ...(modfile?.name ? { title: modfile.name } : {}),
     ...(modfile?.version ? { version: modfile.version } : {}),
   };
+  const updateModKey = resolveModKeyForDownload(
+    download,
+    useModsStore.getState().mods,
+  );
   modsEventBus.emitInstallModFromFileWithPath(
     download.filePath,
     details,
-    undefined,
+    updateModKey,
     download.id,
   );
 }
@@ -88,10 +100,10 @@ async function showInFolder(filePath: string) {
 }
 
 const DownloadRow = memo(function DownloadRow(
-  props: DownloadRow & { fileSizes: FileSizes },
+  props: DownloadRow & { fileSizes: FileSizes; modfiles: ModFilesMap },
 ) {
   const { t } = useTranslation();
-  const { fileSizes } = props;
+  const { fileSizes, modfiles } = props;
 
   let statusIcon: React.ReactNode;
   let fileName: string;
@@ -103,7 +115,7 @@ const DownloadRow = memo(function DownloadRow(
   if (props.kind === "ongoing") {
     const download = props.download;
     fileName = download.fileName ?? download.url;
-    fileVersion = getModFileVersion(download) ?? "—";
+    fileVersion = getModFileVersion(download, modfiles) ?? "—";
     if (download.error) {
       statusIcon = (
         <FontAwesomeIcon
@@ -130,7 +142,7 @@ const DownloadRow = memo(function DownloadRow(
   } else {
     const download = props.download;
     fileName = download.fileName;
-    fileVersion = getModFileVersion(download) ?? "—";
+    fileVersion = getModFileVersion(download, modfiles) ?? "—";
     statusIcon =
       download.status === "installed" ? (
         <FontAwesomeIcon icon={faCheck} css={css`color: var(--bs-success);`} />
@@ -141,23 +153,21 @@ const DownloadRow = memo(function DownloadRow(
     fileSize = size != null ? formatBytes(size) : "—";
     fileTime = formatDownloadDate(download.downloadedDate);
     actions = (
-      <>
-        {download.status === "downloaded" && (
-          <OverlayTrigger
-            placement="top"
-            overlay={
-              <Tooltip>{t("mods.downloadsTab.table.actionInstall")}</Tooltip>
-            }
+      <FlexRow gap="8px" css={css`justify-content: flex-end;`}>
+        <OverlayTrigger
+          placement="top"
+          overlay={
+            <Tooltip>{t("mods.downloadsTab.table.actionInstall")}</Tooltip>
+          }
+        >
+          <Button
+            variant="outline-primary"
+            size="sm"
+            onClick={() => installDownload(download)}
           >
-            <Button
-              variant="outline-primary"
-              size="sm"
-              onClick={() => installDownload(download)}
-            >
-              <FontAwesomeIcon icon={faDownload} />
-            </Button>
-          </OverlayTrigger>
-        )}
+            <FontAwesomeIcon icon={faDownload} />
+          </Button>
+        </OverlayTrigger>
         <OverlayTrigger
           placement="top"
           overlay={
@@ -186,7 +196,7 @@ const DownloadRow = memo(function DownloadRow(
             <FontAwesomeIcon icon={faTrash} />
           </Button>
         </OverlayTrigger>
-      </>
+      </FlexRow>
     );
   }
 
@@ -215,7 +225,7 @@ const DownloadRow = memo(function DownloadRow(
       <td className="center">{fileVersion}</td>
       <td className="center">{fileSize}</td>
       <td className="center">{fileTime}</td>
-      <td>{actions}</td>
+      <td className="center">{actions}</td>
     </tr>
   );
 });
@@ -223,6 +233,7 @@ const DownloadRow = memo(function DownloadRow(
 export default function DownloadsTable() {
   const { t } = useTranslation();
   const { downloads, ongoing } = useDownloads();
+  const { modfiles } = useModinfos();
   const [fileSizes, setFileSizes] = useState<FileSizes>(new Map());
 
   useEffect(() => {
@@ -322,7 +333,12 @@ export default function DownloadsTable() {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <DownloadRow key={row.download.id} {...row} fileSizes={fileSizes} />
+            <DownloadRow
+              key={row.download.id}
+              {...row}
+              fileSizes={fileSizes}
+              modfiles={modfiles}
+            />
           ))}
         </tbody>
       </Table>

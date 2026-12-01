@@ -22,6 +22,9 @@ pub struct Download {
     pub status: DownloadStatus,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<DownloadSource>,
+    /// Key of the mod this download belongs to, if it was started from the update-mod flow.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mod_key: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Type)]

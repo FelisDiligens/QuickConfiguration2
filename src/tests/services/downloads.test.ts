@@ -204,9 +204,14 @@ describe("DownloadService", () => {
     });
 
     await vi.waitFor(() =>
-      expect(mocks.addDownload).toHaveBeenCalledWith(id, "/downloads/file.7z", {
-        nexusMods: { gameDomain: "fallout76", gameScopedId: 42, fileId: 123 },
-      }),
+      expect(mocks.addDownload).toHaveBeenCalledWith(
+        id,
+        "/downloads/file.7z",
+        {
+          nexusMods: { gameDomain: "fallout76", gameScopedId: 42, fileId: 123 },
+        },
+        null,
+      ),
     );
     await vi.waitFor(() =>
       expect(snapshot(ctx).ongoing.map((d) => d.id)).toEqual([]),

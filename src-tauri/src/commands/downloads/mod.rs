@@ -46,6 +46,7 @@ pub async fn downloads_get_downloads() -> CommandResult<Downloads> {
 }
 
 /// Adds a completed download to downloads.json and emits a `downloads-changed` event.
+/// `mod_key` is the key of the mod this download belongs to, if known.
 #[tauri::command]
 #[specta::specta]
 #[function_name::named]
@@ -53,13 +54,14 @@ pub async fn downloads_add_download(
     id: String,
     file_path: String,
     source: Option<DownloadSource>,
+    mod_key: Option<String>,
     app: AppHandle,
 ) -> CommandResult<Download> {
     spawn_blocking(move || {
         let mut downloads = get_downloads()
             .tap_err(|e| log::error!("Couldn't load downloads: {e}"))
             .map_err(CommandError::from)?;
-        let download = create_download(&id, &file_path, source)
+        let download = create_download(&id, &file_path, source, mod_key)
             .tap_err(|e| log::error!("Couldn't create download: {e}"))
             .map_err(CommandError::from)?;
         downloads.add_or_update(download.clone());

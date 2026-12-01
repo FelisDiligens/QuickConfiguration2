@@ -16,6 +16,7 @@ pub fn create_download(
     id: &str,
     file_path: &str,
     source: Option<DownloadSource>,
+    mod_key: Option<String>,
 ) -> Result<Download> {
     let id = parse_download_id(id)?;
     let path = PathBuf::from(file_path);
@@ -34,5 +35,6 @@ pub fn create_download(
         downloaded_date: chrono::Local::now(),
         status: DownloadStatus::Downloaded,
         source,
+        mod_key,
     })
 }

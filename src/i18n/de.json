@@ -919,7 +919,14 @@
     },
     "downloadsTab": {
       "title": "Downloads",
-      "summary": "{{ongoing}} aktiv, {{completed}} abgeschlossen",
+      "statusbar": {
+        "ongoing_zero": "Keine laufenden Downloads",
+        "ongoing_one": "{{count}} laufender Download",
+        "ongoing_other": "{{count}} laufende Downloads",
+        "completed_zero": "Keine abgeschlossenen Downloads",
+        "completed_one": "{{count}} abgeschlossener Download",
+        "completed_other": "{{count}} abgeschlossene Downloads"
+      },
       "table": {
         "header": {
           "fileName": "Dateiname",
