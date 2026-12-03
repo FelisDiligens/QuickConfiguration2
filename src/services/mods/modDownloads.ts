@@ -1,6 +1,7 @@
 import {
   type DownloadSource,
   type NexusModsDownloadLink,
+  type NexusModsModFileInfo,
   type NexusModsModFiles,
 } from "@/commands/bindings";
 import { type AnyError } from "@/commands/errors";
@@ -70,6 +71,28 @@ async function chooseCdnLink(
   return choice;
 }
 
+/**
+ * Fetches the mod file info for `fileId` from the given mod files and stores it in the
+ * NexusMods store, keyed by that file ID (persisted to mods.json). The downloads tab
+ * looks downloads up by their source file ID and the installation modal prefills
+ * title/version from it.
+ */
+async function storeModfileInfo(
+  gameDomain: string,
+  gameScopedId: number,
+  fileId: number,
+  modFiles: NexusModsModFiles,
+): Promise<NexusModsModFileInfo> {
+  const modfile = await NexusMods.api.getModFileInfoFromModFiles(
+    gameDomain,
+    gameScopedId,
+    fileId,
+    modFiles,
+  );
+  useNexusModsStore.getState().addOrUpdateModfile(modfile);
+  return modfile;
+}
+
 export async function requestDownloadLinks(nxmLink: string) {
   if (!(await checkApiKey())) return;
   downloadPending = true;
@@ -91,6 +114,31 @@ export async function requestDownloadLinks(nxmLink: string) {
         fileId: resp.fileId,
       },
     };
+
+    // Store the linked file's info keyed by its file ID. Non-fatal: the download
+    // should proceed even if this fails.
+    let fileName: string | undefined = undefined;
+    try {
+      loadingModalState.update({
+        label: t("mods.modOrderTab.progress.listingModFiles"),
+      });
+      const modFiles = await NexusMods.api.listModFiles(
+        apiKey,
+        resp.gameDomain,
+        resp.gameScopedId,
+        null,
+      );
+      const modfile = await storeModfileInfo(
+        resp.gameDomain,
+        resp.gameScopedId,
+        resp.fileId,
+        modFiles,
+      );
+      fileName = modfile.name;
+    } catch (error) {
+      console.warn("Couldn't retrieve mod file info for nxm link:", error);
+    }
+
     const cdnLinks = await NexusMods.api.nxmRequestDownloadLinks(
       apiKey,
       nxmLink,
@@ -109,6 +157,7 @@ export async function requestDownloadLinks(nxmLink: string) {
       id: downloadId,
       url: cdnLink.uri,
       source,
+      fileName,
     });
   } catch (error) {
     console.error(error);
@@ -206,13 +255,12 @@ export async function updateMod(modKey: string) {
     // Store the new file's info keyed by the new file ID (persisted to mods.json):
     // the downloads tab looks downloads up by their source file ID and the
     // installation modal prefills title/version from it:
-    const newModfile = await NexusMods.api.getModFileInfoFromModFiles(
+    const newModfile = await storeModfileInfo(
       gameDomain,
       gameScopedId,
       latestFileId,
       await fetchModFiles(),
     );
-    useNexusModsStore.getState().addOrUpdateModfile(newModfile);
     fileName ??= newModfile.name;
 
     // Request CDN links for the new mod file:
