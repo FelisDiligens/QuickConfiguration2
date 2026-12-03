@@ -203,6 +203,18 @@ export async function updateMod(modKey: string) {
       fileName = file.name;
     }
 
+    // Store the new file's info keyed by the new file ID (persisted to mods.json):
+    // the downloads tab looks downloads up by their source file ID and the
+    // installation modal prefills title/version from it:
+    const newModfile = await NexusMods.api.getModFileInfoFromModFiles(
+      gameDomain,
+      gameScopedId,
+      latestFileId,
+      await fetchModFiles(),
+    );
+    useNexusModsStore.getState().addOrUpdateModfile(newModfile);
+    fileName ??= newModfile.name;
+
     // Request CDN links for the new mod file:
 
     loadingModalState.open({
