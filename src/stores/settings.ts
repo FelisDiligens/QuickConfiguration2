@@ -5,7 +5,7 @@ import {
   Theme,
 } from "@/commands/bindings";
 import { syncStore } from "@/utils/zustand";
-import fastDeepEqual from "fast-deep-equal/es6";
+import _ from "lodash";
 import { Dispatch, SetStateAction } from "react";
 import { create } from "zustand";
 
@@ -104,6 +104,6 @@ export const settingsStoreSync = syncStore(useSettingsStore, (set, get) => ({
     const settings = get();
     return async () => await commands.saveSettings(settings);
   },
-  equals: fastDeepEqual,
+  equals: _.isEqual,
 }));
 settingsStoreSync.load().catch(console.error);

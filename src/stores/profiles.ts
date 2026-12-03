@@ -1,8 +1,8 @@
 import { Profile, Profiles, commands } from "@/commands/bindings";
 import { pathJoinSync } from "@/utils";
 import { syncStore } from "@/utils/zustand";
-import fastDeepEqual from "fast-deep-equal/es6";
 import { produce } from "immer";
+import _ from "lodash";
 import { create } from "zustand";
 
 interface Actions {
@@ -174,6 +174,6 @@ export const profileStoreSync = syncStore(useProfilesStore, (set, get) => ({
     const profiles = get();
     return async () => await commands.saveProfiles(profiles);
   },
-  equals: fastDeepEqual,
+  equals: _.isEqual,
 }));
 profileStoreSync.load().catch(console.error);

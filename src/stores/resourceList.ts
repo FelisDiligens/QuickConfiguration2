@@ -4,7 +4,6 @@ import Mods from "@/commands/mods";
 import { addToast } from "@/hooks/useToasts";
 import { windowCloseService } from "@/services/windowCloseService";
 import { subscribeWithSelector, syncStore } from "@/utils/zustand";
-import fastDeepEqual from "fast-deep-equal/es6";
 import { t } from "i18next";
 import { SetStateAction } from "jotai";
 import _ from "lodash";
@@ -70,7 +69,7 @@ export const resourceListStoreSync = syncStore(
       };
     },
     watch: (store) => store.resources,
-    equals: fastDeepEqual,
+    equals: _.isEqual,
     debounce: 5000,
   }),
 );
@@ -113,7 +112,7 @@ subscribeWithSelector(
     if (modsPath && iniPath && iniPrefix && hasLoaded)
       resourceListStoreSync.load().catch(console.error);
   },
-  { equalityFn: fastDeepEqual },
+  { equalityFn: _.isEqual },
 );
 
 // Save on window close:

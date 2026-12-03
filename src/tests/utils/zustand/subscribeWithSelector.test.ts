@@ -1,5 +1,4 @@
 import { subscribeWithSelector } from "@/utils/zustand";
-import deepEqual from "fast-deep-equal/es6";
 import _ from "lodash";
 import { vi } from "vitest";
 import { create } from "zustand";
@@ -51,7 +50,7 @@ describe("subscribe()", () => {
 
   it("should be called when state slice changes (and the original reference is changed too)", () => {
     const spyCallback = vi.fn();
-    const spyEquals = vi.fn().mockImplementationOnce(deepEqual);
+    const spyEquals = vi.fn().mockImplementationOnce(_.isEqual);
     const initialState = { value: ["a", "b"] };
     const useBoundStore = create(() => initialState);
 

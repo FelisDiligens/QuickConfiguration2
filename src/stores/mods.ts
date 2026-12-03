@@ -10,7 +10,6 @@ import { addToast } from "@/hooks/useToasts";
 import { windowCloseService } from "@/services/windowCloseService";
 import { useProfilesStore } from "@/stores/profiles";
 import { subscribeWithSelector, syncStore } from "@/utils/zustand";
-import fastDeepEqual from "fast-deep-equal/es6";
 import { t } from "i18next";
 import { produce } from "immer";
 import _ from "lodash";
@@ -200,7 +199,7 @@ export const useModsStore = create<ModsStore>()((set, get) => ({
       .mods.filter((mod) => mod.enabled)
       .map((mod) => mod.key);
     const deployedModKeys = get().state.map((state) => state.key);
-    if (!fastDeepEqual(enabledModKeys, deployedModKeys)) {
+    if (!_.isEqual(enabledModKeys, deployedModKeys)) {
       return true;
     }
 
@@ -247,7 +246,7 @@ export const modsStoreSync = syncStore(useModsStore, (set, get) => ({
     return async () => await Mods.metadata.save(modsPath, mods);
   },
   watch: (store) => store.getManagedMods(),
-  equals: fastDeepEqual,
+  equals: _.isEqual,
   debounce: 5000,
 }));
 
@@ -277,7 +276,7 @@ subscribeWithSelector(
     const hasLoaded = modsStoreSync.getLoadState().hasLoaded;
     if (modsPath && hasLoaded) modsStoreSync.load().catch(console.error);
   },
-  { equalityFn: fastDeepEqual },
+  { equalityFn: _.isEqual },
 );
 
 // Save on window close:

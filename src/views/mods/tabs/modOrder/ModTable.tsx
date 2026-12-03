@@ -26,7 +26,6 @@ import {
   faX,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import classNames from "classnames";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
@@ -124,12 +123,9 @@ const ModTableRow = memo(function ModTableRow(props: {
   return (
     <tr
       key={props.mod.key}
-      className={classNames(
-        {
-          selected: props.selected,
-        },
-        "allow-drag",
-      )}
+      className={[props.selected ? "selected" : undefined, "allow-drag"]
+        .filter((x) => !!x)
+        .join(" ")}
       data-mod-key={props.mod.key}
       tabIndex={props.focused ? 0 : -1}
       aria-selected={props.selected}

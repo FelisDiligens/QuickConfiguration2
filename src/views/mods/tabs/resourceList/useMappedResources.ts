@@ -3,7 +3,6 @@ import Mods from "@/commands/mods";
 import { useModsStore } from "@/stores/mods";
 import { useProfilesStore } from "@/stores/profiles";
 import { useResourceListStore } from "@/stores/resourceList";
-import fastDeepEqual from "fast-deep-equal/es6";
 import _ from "lodash";
 import {
   Dispatch,
@@ -59,7 +58,7 @@ export function useMappedResources() {
     // Also skip re-mapping if the inputs the mapping was derived from haven't changed
     // (e.g. after deploying, when the resource list is set again with identical names):
     const alreadyMapped =
-      namesMatch && fastDeepEqual(lastInputsRef.current, inputs);
+      namesMatch && _.isEqual(lastInputsRef.current, inputs);
     if (alreadyMapped) return;
 
     let cancelled = false;

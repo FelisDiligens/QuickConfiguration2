@@ -1,4 +1,4 @@
-import { copy } from "fast-copy";
+import _ from "lodash";
 import { StoreApi } from "zustand";
 
 /**
@@ -25,7 +25,7 @@ export function subscribeWithSelector<T, U>(
 ) {
   const equalityFn =
     options?.equalityFn != undefined ? options.equalityFn : Object.is;
-  let prevSlice = copy(selector(store.getState()));
+  let prevSlice = _.cloneDeep(selector(store.getState()));
   if (options?.fireImmediately) {
     listener(prevSlice, prevSlice);
   }
@@ -34,6 +34,6 @@ export function subscribeWithSelector<T, U>(
     if (!equalityFn(prevSlice, slice)) {
       listener(slice, prevSlice);
     }
-    prevSlice = copy(slice);
+    prevSlice = _.cloneDeep(slice);
   });
 }

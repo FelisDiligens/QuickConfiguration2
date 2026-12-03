@@ -1,9 +1,9 @@
 import { css } from "@emotion/react";
 import styled from "@emotion/styled";
-import moment from "moment";
 
 // Append a timestamp to the image URL to avoid caching.
-const timeStamp = moment().format("YYYY-MM-DD");
+const now = new Date();
+const timeStamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
 const mediaQueryGrow = css`
   /* Grow the hero image when resizing the window: */

@@ -20,7 +20,7 @@ import {
   parseNexusModsUrl,
 } from "@/utils/nexusmods";
 import { syncStore } from "@/utils/zustand";
-import fastDeepEqual from "fast-deep-equal/es6";
+import _ from "lodash";
 import { create } from "zustand";
 
 export interface NexusModsStore {
@@ -145,7 +145,7 @@ export const nexusmodsStoreAccountSync = syncStore(
       };
     },
     watch: (store) => store.getAccountInfo(),
-    equals: fastDeepEqual,
+    equals: _.isEqual,
   }),
 );
 
@@ -202,11 +202,11 @@ export const nexusmodsStoreModinfoSync = syncStore(
     equals: (a: unknown, b: unknown) => {
       // Assert a and b are WatchedItem because that's what `watch` returns.
       return (
-        fastDeepEqual(
+        _.isEqual(
           (a as WatchedItem).mods.sort(compareModinfo),
           (b as WatchedItem).mods.sort(compareModinfo),
         ) &&
-        fastDeepEqual(
+        _.isEqual(
           (a as WatchedItem).files.sort(compareModfile),
           (b as WatchedItem).files.sort(compareModfile),
         )

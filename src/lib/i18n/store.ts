@@ -4,11 +4,17 @@ import {
   commandErrorIsTranslationParseError,
   TranslationParseError,
 } from "@/commands/errors";
-import deepmerge from "deepmerge";
 import { default as i18next } from "i18next";
 import _ from "lodash";
 import { create } from "zustand";
 import { builtinTranslations } from "./translations";
+
+export function deepmerge<T>(a: T, b: T | undefined): T {
+  if (b === undefined) return _.cloneDeep(a);
+  return _.mergeWith(_.cloneDeep(a), b, (_objValue, srcValue) =>
+    Array.isArray(srcValue) ? _.cloneDeep(srcValue) : undefined,
+  );
+}
 
 export interface TranslationsStore {
   translations: TranslationMeta[];
@@ -83,13 +89,7 @@ export const useTranslationsStore = create<TranslationsStore>()((set, get) => ({
 
     const template: Translation = {
       ...currentMetadata,
-      translation: deepmerge(
-        english.translation as object,
-        currentResource?.translation as object,
-        {
-          arrayMerge: (_dst, src, _opt) => src,
-        },
-      ) as Translation["translation"],
+      translation: deepmerge(english.translation, currentResource?.translation),
     };
     const fileName = `${key}.template.json`;
 
