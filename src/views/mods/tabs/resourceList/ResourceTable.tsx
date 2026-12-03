@@ -1,6 +1,6 @@
 import { FlexCol } from "@/components/common";
 import { useDragAndDrop } from "@/hooks/useDragAndDrop";
-import { modsEventBus } from "@/services/mods";
+import { removeArchive } from "@/services/mods";
 import { formatBytes } from "@/utils";
 import { css } from "@emotion/react";
 import {
@@ -43,9 +43,7 @@ function ResourceTableRow({ resource }: { resource: Resource }) {
         <Button
           variant="outline-danger"
           size="sm"
-          onClick={() =>
-            modsEventBus.emitResourcelistRemoveArchive(resource.name)
-          }
+          onClick={() => removeArchive(resource.name).catch(console.error)}
         >
           <FontAwesomeIcon icon={faFileCircleMinus} />
           &nbsp;{t("mods.resourceListTab.table.rows.removeButton")}

@@ -72,14 +72,12 @@ vi.mock("@/utils/zustand", () => ({
   }),
 }));
 
-vi.mock(
-  "@/views/mods/tabs/modOrder/modals/modDownload/ChooseCDNLinkModal",
-  () => ({ default: () => null }),
-);
-vi.mock(
-  "@/views/mods/tabs/modOrder/modals/modDownload/PickModFileModal",
-  () => ({ default: () => null }),
-);
+vi.mock("@/components/modals/mods/modDownload/ChooseCDNLinkModal", () => ({
+  default: () => null,
+}));
+vi.mock("@/components/modals/mods/modDownload/PickModFileModal", () => ({
+  default: () => null,
+}));
 
 function makeDownload(id: string, overrides: Partial<Download> = {}): Download {
   return {

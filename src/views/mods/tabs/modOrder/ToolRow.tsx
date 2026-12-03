@@ -1,5 +1,21 @@
 import { urls } from "@/info";
-import { modsEventBus } from "@/services/mods";
+import {
+  autoPackBa2Archives,
+  checkForUpdates,
+  createArchive,
+  deployMods,
+  endorseAll,
+  exploreArchive,
+  extractArchive,
+  importInstalledArchives,
+  installFromFile,
+  installFromFolder,
+  installFromPaths,
+  openArchive,
+  readArchiveInfo,
+  retrieveModInfoAll,
+  showConflictingFiles,
+} from "@/services/mods";
 import { useModsStore } from "@/stores/mods";
 import {
   faBoxesStacked,
@@ -92,7 +108,7 @@ export default function ToolRow() {
     webview
       .onDragDropEvent((e) => {
         if (e.payload.type === "drop") {
-          modsEventBus.emitInstallModFromPaths(e.payload.paths, {});
+          installFromPaths(e.payload.paths, {}).catch(console.error);
           appWindow.setFocus().catch(console.error);
         }
       })
@@ -109,12 +125,12 @@ export default function ToolRow() {
         icon={faPlusSquare}
         label={t("mods.modOrderTab.toolbar.installMod")}
       >
-        <Dropdown.Item onClick={() => modsEventBus.emitInstallModFromFile()}>
+        <Dropdown.Item onClick={() => installFromFile().catch(console.error)}>
           <FontAwesomeIcon icon={faFileCirclePlus} />
           &nbsp;
           {t("mods.modOrderTab.toolbar.installFromFile")}
         </Dropdown.Item>
-        <Dropdown.Item onClick={() => modsEventBus.emitInstallModFromFolder()}>
+        <Dropdown.Item onClick={() => installFromFolder().catch(console.error)}>
           <FontAwesomeIcon icon={faFolderPlus} />
           &nbsp;
           {t("mods.modOrderTab.toolbar.installFromFolder")}
@@ -128,7 +144,7 @@ export default function ToolRow() {
       <ToolButton
         icon={faCircleDown}
         variant={deploymentNecessary ? "primary" : undefined}
-        onClick={() => modsEventBus.emitDeployMods()}
+        onClick={() => deployMods().catch(console.error)}
       >
         {t("mods.modOrderTab.toolbar.deployMods")}
       </ToolButton>
@@ -146,23 +162,19 @@ export default function ToolRow() {
         icon={faServer}
         label={t("mods.modOrderTab.toolbar.nexusMods")}
       >
-        <Dropdown.Item
-          onClick={() => modsEventBus.emitNexusModsCheckForUpdates()}
-        >
+        <Dropdown.Item onClick={() => checkForUpdates().catch(console.error)}>
           <FontAwesomeIcon icon={faRefresh} />
           &nbsp;
           {t("mods.modOrderTab.toolbar.checkForUpdates")}
         </Dropdown.Item>
         <Dropdown.Item
-          onClick={() => modsEventBus.emitNexusModsDownloadModsInfo()}
+          onClick={() => retrieveModInfoAll().catch(console.error)}
         >
           <FontAwesomeIcon icon={faDownload} />
           &nbsp;
           {t("mods.modOrderTab.toolbar.downloadModInfo")}
         </Dropdown.Item>
-        <Dropdown.Item
-          onClick={() => modsEventBus.emitNexusModsEndorseAllMods()}
-        >
+        <Dropdown.Item onClick={() => endorseAll().catch(console.error)}>
           <FontAwesomeIcon icon={faThumbsUp} />
           &nbsp;
           {t("mods.modOrderTab.toolbar.endorseAllMods")}
@@ -172,30 +184,24 @@ export default function ToolRow() {
         icon={faBoxesStacked}
         label={t("mods.modOrderTab.toolbar.archive2")}
       >
-        <Dropdown.Item onClick={() => modsEventBus.emitArchive2Open()}>
+        <Dropdown.Item onClick={() => openArchive().catch(console.error)}>
           {t("mods.modOrderTab.toolbar.openArchive2")}
         </Dropdown.Item>
-        <Dropdown.Item
-          onClick={() => modsEventBus.emitArchive2PickFileExploreBA2()}
-        >
+        <Dropdown.Item onClick={() => exploreArchive().catch(console.error)}>
           {t("mods.modOrderTab.toolbar.exploreBa2Archive")}
         </Dropdown.Item>
-        <Dropdown.Item
-          onClick={() => modsEventBus.emitArchive2PickFileExtractBA2()}
-        >
+        <Dropdown.Item onClick={() => extractArchive().catch(console.error)}>
           {t("mods.modOrderTab.toolbar.extractBa2Archive")}
         </Dropdown.Item>
-        <Dropdown.Item onClick={() => modsEventBus.emitArchive2CreateBA2()}>
+        <Dropdown.Item onClick={() => createArchive().catch(console.error)}>
           {t("mods.modOrderTab.toolbar.createBa2Archive")}
         </Dropdown.Item>
         <Dropdown.Item
-          onClick={() => modsEventBus.emitArchive2AutoPackIntoArchives()}
+          onClick={() => autoPackBa2Archives().catch(console.error)}
         >
           {t("mods.modOrderTab.toolbar.autoPackIntoArchives")}
         </Dropdown.Item>
-        <Dropdown.Item
-          onClick={() => modsEventBus.emitArchive2PickFileAndDisplayMetadata()}
-        >
+        <Dropdown.Item onClick={() => readArchiveInfo().catch(console.error)}>
           {t("mods.modOrderTab.toolbar.displayInfoAboutBa2Archive")}
         </Dropdown.Item>
       </ToolDropdown>
@@ -204,13 +210,15 @@ export default function ToolRow() {
         label={t("mods.modOrderTab.toolbar.more")}
       >
         <Dropdown.Item
-          onClick={() => modsEventBus.emitImportInstalledArchives()}
+          onClick={() => importInstalledArchives().catch(console.error)}
         >
           <FontAwesomeIcon icon={faFileImport} />
           &nbsp;
           {t("mods.modOrderTab.toolbar.importInstalledArchives")}
         </Dropdown.Item>
-        <Dropdown.Item onClick={() => modsEventBus.emitShowConflictingFiles()}>
+        <Dropdown.Item
+          onClick={() => showConflictingFiles().catch(console.error)}
+        >
           <FontAwesomeIcon icon={faFileCircleExclamation} />
           &nbsp;{t("mods.modOrderTab.toolbar.showConflictingFiles")}
         </Dropdown.Item>

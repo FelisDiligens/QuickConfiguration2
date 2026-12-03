@@ -1,4 +1,9 @@
-import { modsEventBus } from "@/services/mods";
+import {
+  addArchive,
+  addUnlistedArchives,
+  removeGameArchives,
+  removeNonExistantArchives,
+} from "@/services/mods";
 import {
   faBroom,
   faMagnifyingGlass,
@@ -14,28 +19,28 @@ export default function ToolRow() {
       <ToolButton
         icon={faPlusSquare}
         width={120}
-        onClick={() => modsEventBus.emitResourcelistAddArchive()}
+        onClick={() => addArchive().catch(console.error)}
       >
         {t("mods.resourceListTab.toolbar.addArchiveName")}
       </ToolButton>
       <ToolButton
         icon={faMagnifyingGlass}
         width={120}
-        onClick={() => modsEventBus.emitResourcelistAddUnlistedArchives()}
+        onClick={() => addUnlistedArchives().catch(console.error)}
       >
         {t("mods.resourceListTab.toolbar.addUnlisted")}
       </ToolButton>
       <ToolButton
         icon={faBroom}
         width={120}
-        onClick={() => modsEventBus.emitResourcelistRemoveNonExistantArchives()}
+        onClick={() => removeNonExistantArchives().catch(console.error)}
       >
         {t("mods.resourceListTab.toolbar.removeUnavailable")}
       </ToolButton>
       <ToolButton
         icon={faBroom}
         width={120}
-        onClick={() => modsEventBus.emitResourcelistRemoveGameArchives()}
+        onClick={() => removeGameArchives().catch(console.error)}
       >
         {t("mods.resourceListTab.toolbar.removeGameArchives")}
       </ToolButton>

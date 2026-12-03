@@ -1,5 +1,5 @@
 import { MessageModal } from "@/components/modals/MessageModal";
-import { modsEventBus } from "@/services/mods";
+import { updateMod } from "@/services/mods/modDownloads";
 import { ModalComponentProps } from "@/stores/modals";
 import { faCloudArrowDown } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -65,7 +65,7 @@ export default function OutdatedModsModal(
                           size="sm"
                           onClick={() => {
                             props.cancel();
-                            modsEventBus.emitNexusModsUpdateMod(mod.key);
+                            updateMod(mod.key).catch(console.error);
                           }}
                         >
                           <FontAwesomeIcon icon={faCloudArrowDown} />

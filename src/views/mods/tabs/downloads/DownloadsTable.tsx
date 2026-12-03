@@ -5,7 +5,7 @@ import { FlexRow } from "@/components/common";
 import { useDownloads } from "@/hooks/downloads";
 import useModinfos from "@/hooks/nexusmods/useModinfos";
 import { confirmModal, errorModal } from "@/hooks/useModal";
-import { modsEventBus } from "@/services/mods";
+import { installFromFileWithPath } from "@/services/mods";
 import { type OngoingDownload } from "@/services/downloads";
 import { useModsStore } from "@/stores/mods";
 import { useNexusModsStore } from "@/stores/nexusmods";
@@ -63,12 +63,12 @@ function installDownload(download: Download) {
     download,
     useModsStore.getState().mods,
   );
-  modsEventBus.emitInstallModFromFileWithPath(
-    download.filePath,
-    details,
-    updateModKey,
-    download.id,
-  );
+  installFromFileWithPath(download.filePath, details, updateModKey)
+    .then((installed) => {
+      if (installed)
+        return Downloads.setDownloadStatus(download.id, "installed");
+    })
+    .catch(console.error);
 }
 
 async function deleteDownload(

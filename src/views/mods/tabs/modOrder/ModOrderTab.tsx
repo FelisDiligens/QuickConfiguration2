@@ -6,7 +6,6 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { atom, useAtom } from "jotai";
 import { Button } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
-import useModOrderModals from "./modals/useModOrderModals";
 import ModDetails from "./ModDetails";
 import ModTable from "./ModTable";
 import StatusRow from "./StatusRow";
@@ -21,8 +20,6 @@ export default function ModOrderTab() {
   const mods = useModsStore((store) => store.mods);
   const selectedModIndex = useModsStore((store) => store.getSelectedModIndex());
   const [showDetails, setShowDetails] = useAtom(showDetailsAtom);
-
-  useModOrderModals();
 
   return (
     <>

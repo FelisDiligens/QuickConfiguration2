@@ -19,6 +19,7 @@ import "@/assets/styles/index.scss";
 
 import App from "@/App";
 import { isRelease } from "@/commands/additions";
+import { initModsExternalListeners } from "@/services/mods";
 
 import "@/lib/logging";
 
@@ -30,6 +31,7 @@ async function setup() {
     // Disable context menu if in release build:
     window.addEventListener("contextmenu", (e) => e.preventDefault());
   }
+  initModsExternalListeners();
 }
 setup().catch((reason) => console.error(`Error in setup(): ${reason}`));
 

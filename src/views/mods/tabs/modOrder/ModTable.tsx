@@ -7,7 +7,7 @@ import {
 import { Entry, FlexCol, FlexRow } from "@/components/common";
 import useModinfos from "@/hooks/nexusmods/useModinfos";
 import { useDragAndDrop } from "@/hooks/useDragAndDrop";
-import { modsEventBus } from "@/services/mods";
+import { deleteMod, updateMod } from "@/services/mods";
 import { useModsStore } from "@/stores/mods";
 import { useSettingsStore } from "@/stores/settings";
 import {
@@ -356,14 +356,12 @@ export default function ModTable() {
     (modKey: string) => selectModByKey(modKey),
     [selectModByKey],
   );
-  const handleDeleteMod = useCallback(
-    (modKey: string) => modsEventBus.emitDeleteMod(modKey),
-    [],
-  );
-  const handleUpdateMod = useCallback(
-    (modKey: string) => modsEventBus.emitNexusModsUpdateMod(modKey),
-    [],
-  );
+  const handleDeleteMod = useCallback((modKey: string) => {
+    deleteMod(modKey).catch(console.error);
+  }, []);
+  const handleUpdateMod = useCallback((modKey: string) => {
+    updateMod(modKey).catch(console.error);
+  }, []);
   const handleFocusRow = useCallback(
     (modKey: string) => setFocusedModKey(modKey),
     [],
@@ -454,7 +452,7 @@ export default function ModTable() {
 
     if (ev.key === "Delete" || ev.key === "Backspace") {
       ev.preventDefault();
-      modsEventBus.emitDeleteMod(modKey);
+      deleteMod(modKey).catch(console.error);
     }
   };
 

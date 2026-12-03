@@ -12,7 +12,12 @@ import { useLazyAsync } from "@/hooks/async";
 import useModinfos from "@/hooks/nexusmods/useModinfos";
 import { useDebouncedReactState } from "@/hooks/useDebouncedState";
 import useWindowClose from "@/hooks/useWindowClose";
-import { modsEventBus } from "@/services/mods";
+import {
+  abstain,
+  endorse,
+  retrieveModInfo,
+  trackModFile,
+} from "@/services/mods";
 import { updateModsStore, useModsStore } from "@/stores/mods";
 import { useProfilesStore } from "@/stores/profiles";
 import { useSettingsStore } from "@/stores/settings";
@@ -194,7 +199,7 @@ function StickyHeader(props: {
         >
           <Button
             variant="outline-success"
-            onClick={() => modsEventBus.emitNexusModsEndorseMod(props.mod.key)}
+            onClick={() => endorse(props.mod.key).catch(console.error)}
             disabled={props.modinfo?.endorseStatus === "Endorsed"}
             title={t("mods.modOrderTab.detailsPane.endorse")}
           >
@@ -202,7 +207,7 @@ function StickyHeader(props: {
           </Button>
           <Button
             variant="outline-danger"
-            onClick={() => modsEventBus.emitNexusModsAbstainMod(props.mod.key)}
+            onClick={() => abstain(props.mod.key).catch(console.error)}
             disabled={props.modinfo?.endorseStatus === "Abstained"}
             title={t("mods.modOrderTab.detailsPane.abstain")}
           >
@@ -548,9 +553,7 @@ function Options(props: {
               <FlexCol gap="8px" css={css`margin-top: 8px;`}>
                 <Button
                   variant="secondary"
-                  onClick={() =>
-                    modsEventBus.emitNexusModsDownloadModInfo(mod.key)
-                  }
+                  onClick={() => retrieveModInfo(mod.key).catch(console.error)}
                 >
                   <FontAwesomeIcon icon={faDownload} />
                   &nbsp;
@@ -559,9 +562,7 @@ function Options(props: {
                 {!mod.nexusFileId && (
                   <Button
                     variant="secondary"
-                    onClick={() =>
-                      modsEventBus.emitNexusModsTrackModFile(mod.key)
-                    }
+                    onClick={() => trackModFile(mod.key).catch(console.error)}
                   >
                     {t("mods.modOrderTab.detailsPane.trackFile")}
                   </Button>

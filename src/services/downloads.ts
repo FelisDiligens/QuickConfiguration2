@@ -15,8 +15,8 @@ import { openModal } from "@/hooks/useModal";
 import { addToast } from "@/hooks/useToasts";
 import { useModalStore } from "@/stores/modals";
 import { useSettingsStore } from "@/stores/settings";
-import ChooseCDNLinkModal from "@/views/mods/tabs/modOrder/modals/modDownload/ChooseCDNLinkModal";
-import PickModFileModal from "@/views/mods/tabs/modOrder/modals/modDownload/PickModFileModal";
+import ChooseCDNLinkModal from "@/components/modals/mods/modDownload/ChooseCDNLinkModal";
+import PickModFileModal from "@/components/modals/mods/modDownload/PickModFileModal";
 import { t } from "i18next";
 
 /** User interaction a download is waiting for (queued FIFO). */
