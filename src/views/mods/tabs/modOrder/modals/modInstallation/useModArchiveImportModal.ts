@@ -2,11 +2,11 @@ import { commands, ManagedMod } from "@/commands/bindings";
 import { AnyError } from "@/commands/errors";
 import Mods from "@/commands/mods";
 import { errorModal, loadingModal, openModal } from "@/hooks/useModal";
+import { addToast } from "@/hooks/useToasts";
 import { createBaseManagedMod } from "@/services/mods";
 import { updateModsStore, useModsStore } from "@/stores/mods";
 import { useProfilesStore } from "@/stores/profiles";
 import { useResourceListStore } from "@/stores/resourceList";
-import { useToastsStore } from "@/stores/toasts";
 import { path } from "@tauri-apps/api";
 import { useTranslation } from "react-i18next";
 import ModArchiveImportModal from "./ModArchiveImportModal";
@@ -86,9 +86,7 @@ export function useModArchiveImportModal() {
         );
       updateModsStore(update);
 
-      useToastsStore
-        .getState()
-        .addToast(t("mods.modOrderTab.toasts.modInstalled"), modDetails.title);
+      addToast(t("mods.modOrderTab.toasts.modInstalled"), modDetails.title);
     } catch (error) {
       console.error(error);
       void errorModal({ reason: error as AnyError });

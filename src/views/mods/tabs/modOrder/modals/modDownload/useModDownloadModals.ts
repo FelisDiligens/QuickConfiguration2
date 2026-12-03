@@ -9,6 +9,7 @@ import {
 import { AnyError, commandErrorToString } from "@/commands/errors";
 import NexusMods from "@/commands/nexusmods";
 import { errorModal, loadingModal, openModal } from "@/hooks/useModal";
+import { addToast } from "@/hooks/useToasts";
 import * as nexusmodsApi from "@/services/nexusmods";
 import { useModsStore } from "@/stores/mods";
 import {
@@ -16,7 +17,6 @@ import {
   useNexusModsStore,
 } from "@/stores/nexusmods";
 import { useSettingsStore } from "@/stores/settings";
-import { useToastsStore } from "@/stores/toasts";
 import { formatBytes } from "@/utils";
 import { canUserDownloadDirectly, parseNexusModsUrl } from "@/utils/nexusmods";
 import { UnlistenFn } from "@tauri-apps/api/event";
@@ -151,13 +151,11 @@ export function useModDownloadModals(options: {
     gameScopedId: number,
   ) => {
     const filesUrl = `https://www.nexusmods.com/${gameDomain}/mods/${gameScopedId}?tab=files`;
-    useToastsStore
-      .getState()
-      .addToast(
-        t("mods.modOrderTab.toasts.openingFilesPage"),
-        filesUrl,
-        "secondary",
-      );
+    addToast(
+      t("mods.modOrderTab.toasts.openingFilesPage"),
+      filesUrl,
+      "secondary",
+    );
     await open(filesUrl);
   };
 

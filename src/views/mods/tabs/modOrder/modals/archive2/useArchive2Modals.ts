@@ -3,7 +3,7 @@ import { commands } from "@/commands/bindings";
 import { AnyError } from "@/commands/errors";
 import Mods from "@/commands/mods";
 import { loadingModal, openModal } from "@/hooks/useModal";
-import { useToastsStore } from "@/stores/toasts";
+import { addToast } from "@/hooks/useToasts";
 import * as dialog from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "react-i18next";
 import Archive2AutoPackModal from "./Archive2AutoPackModal";
@@ -82,9 +82,7 @@ export function useArchive2Modals() {
         result.format,
         result.compression,
       );
-      useToastsStore
-        .getState()
-        .addToast(t("mods.modOrderTab.toasts.archive2Created"), "", "success");
+      addToast(t("mods.modOrderTab.toasts.archive2Created"), "", "success");
     } catch (error) {
       console.error(error);
       void openModal(Archive2ErrorModal, { reason: error as AnyError });
@@ -105,13 +103,7 @@ export function useArchive2Modals() {
         result.archivePath,
         result.destinationPath,
       );
-      useToastsStore
-        .getState()
-        .addToast(
-          t("mods.modOrderTab.toasts.archive2Extracted"),
-          "",
-          "success",
-        );
+      addToast(t("mods.modOrderTab.toasts.archive2Extracted"), "", "success");
     } catch (error) {
       console.error(error);
       void openModal(Archive2ErrorModal, { reason: error as AnyError });
@@ -134,13 +126,7 @@ export function useArchive2Modals() {
         result.destinationPath,
         result.tempPath,
       );
-      useToastsStore
-        .getState()
-        .addToast(
-          t("mods.modOrderTab.toasts.archive2AutoPacked"),
-          "",
-          "success",
-        );
+      addToast(t("mods.modOrderTab.toasts.archive2AutoPacked"), "", "success");
     } catch (error) {
       console.error(error);
       void openModal(Archive2ErrorModal, { reason: error as AnyError });

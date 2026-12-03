@@ -18,12 +18,12 @@ import {
 } from "@/components/common";
 import { useTranslationUpdateState } from "@/hooks/translations";
 import { useUpdateCheckState } from "@/hooks/updater";
+import { addToast } from "@/hooks/useToasts";
 import { useTranslationsStore } from "@/lib/i18n/store";
 import { translationUpdateService } from "@/services/translations";
 import { updaterService } from "@/services/updater";
 import { useProfilesStore } from "@/stores/profiles";
 import { useSettingsStore } from "@/stores/settings";
-import { useToastsStore } from "@/stores/toasts";
 import { css } from "@emotion/react";
 import {
   faArrowsRotate,
@@ -99,13 +99,11 @@ export default function SettingsView() {
       await commands.iniSetReadOnly(iniPath, iniPrefix, readonly);
       _setIniAreReadOnly(readonly);
     } catch (error) {
-      useToastsStore
-        .getState()
-        .addToast(
-          t("errors.anErrorOccurred"),
-          t("common.error") + ": " + commandErrorToString(error as AnyError),
-          "danger",
-        );
+      addToast(
+        t("errors.anErrorOccurred"),
+        t("common.error") + ": " + commandErrorToString(error as AnyError),
+        "danger",
+      );
     }
   };
   useEffect(() => {
@@ -138,7 +136,7 @@ export default function SettingsView() {
       .then((newTranslations) => {
         if (newTranslations == null) return;
         if (newTranslations.length > 0) {
-          useToastsStore.getState().addToast(
+          addToast(
             t("updates.toasts.translationsDownloaded"),
             t("updates.toasts.translationsDownloadedText", {
               count: newTranslations.length,
@@ -147,9 +145,7 @@ export default function SettingsView() {
             "success",
           );
         } else {
-          useToastsStore
-            .getState()
-            .addToast(t("updates.toasts.noTranslationsDownloaded"), "");
+          addToast(t("updates.toasts.noTranslationsDownloaded"), "");
         }
       })
       .catch(console.error);

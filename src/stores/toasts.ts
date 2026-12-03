@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 const TOAST_MAX_AGE = 5000; // msec
 
-interface Toast {
+export interface Toast {
   key: string;
   title: string;
   text: string;
@@ -10,7 +10,7 @@ interface Toast {
   created: number;
 }
 
-interface ToastsStore {
+export interface ToastsStore {
   toasts: Toast[];
   addToast: (title: string, text: string, variant?: Toast["variant"]) => string;
   removeToast: (key: string) => void;

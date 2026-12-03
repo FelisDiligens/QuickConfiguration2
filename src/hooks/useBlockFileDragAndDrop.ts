@@ -1,11 +1,10 @@
-import { useToastsStore } from "@/stores/toasts";
+import { addToast } from "@/hooks/useToasts";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 /** Block file drag and drop, so it doesn't open the file in the web view. */
 export function useBlockFileDragAndDrop() {
   const { t } = useTranslation();
-  const addToast = useToastsStore((s) => s.addToast);
 
   useEffect(() => {
     function handleFileDragover(e: DragEvent) {

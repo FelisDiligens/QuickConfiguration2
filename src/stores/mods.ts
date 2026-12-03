@@ -6,6 +6,7 @@ import {
 } from "@/commands/bindings";
 import { commandErrorToString } from "@/commands/errors";
 import Mods from "@/commands/mods";
+import { addToast } from "@/hooks/useToasts";
 import { windowCloseService } from "@/services/windowCloseService";
 import { useProfilesStore } from "@/stores/profiles";
 import { subscribeWithSelector, syncStore } from "@/utils/zustand";
@@ -14,7 +15,6 @@ import { t } from "i18next";
 import { produce } from "immer";
 import _ from "lodash";
 import { create } from "zustand";
-import { useToastsStore } from "./toasts";
 
 interface Additions {
   selectedModKey: string | undefined;
@@ -261,13 +261,11 @@ modsStoreSync.onSaveResolved(() => {
   console.log("Mods store saved.");
 });
 modsStoreSync.onSaveRejected((error) => {
-  useToastsStore
-    .getState()
-    .addToast(
-      t("mods.modOrderTab.toasts.savingFailed"),
-      t("common.error") + ": " + commandErrorToString(error),
-      "danger",
-    );
+  addToast(
+    t("mods.modOrderTab.toasts.savingFailed"),
+    t("common.error") + ": " + commandErrorToString(error),
+    "danger",
+  );
 });
 
 // TODO: Perhaps instead of reloading, invalidate the state? So it only reloads when needed e.g. when navigating back to /mods

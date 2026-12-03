@@ -1,9 +1,9 @@
 import { AnyError, commandErrorToString } from "@/commands/errors";
 import Mods from "@/commands/mods";
 import { confirmModal, loadingModal } from "@/hooks/useModal";
+import { addToast } from "@/hooks/useToasts";
 import { updateModsStore, useModsStore } from "@/stores/mods";
 import { useProfilesStore } from "@/stores/profiles";
-import { useToastsStore } from "@/stores/toasts";
 import { useTranslation } from "react-i18next";
 
 export function useModManagementModals() {
@@ -30,18 +30,14 @@ export function useModManagementModals() {
       );
       updateModsStore(update);
 
-      useToastsStore
-        .getState()
-        .addToast(t("mods.modOrderTab.toasts.modDeleted"), modTitle);
+      addToast(t("mods.modOrderTab.toasts.modDeleted"), modTitle);
     } catch (error) {
       console.error(error);
-      useToastsStore
-        .getState()
-        .addToast(
-          t("mods.modOrderTab.toasts.modDeletedFailed"),
-          t("common.error") + ": " + commandErrorToString(error as AnyError),
-          "danger",
-        );
+      addToast(
+        t("mods.modOrderTab.toasts.modDeletedFailed"),
+        t("common.error") + ": " + commandErrorToString(error as AnyError),
+        "danger",
+      );
     } finally {
       await loadingModalState.close();
     }

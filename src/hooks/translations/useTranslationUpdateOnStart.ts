@@ -1,7 +1,7 @@
 import { commands } from "@/commands/bindings";
+import { addToast } from "@/hooks/useToasts";
 import { translationUpdateService } from "@/services/translations";
 import { useSettingsStore } from "@/stores/settings";
-import { useToastsStore } from "@/stores/toasts";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -23,7 +23,7 @@ export function useTranslationUpdateOnStart() {
       if (!newTranslationsAvailable) return;
       const newTranslations = await translationUpdateService.update();
       if (newTranslations == null || newTranslations.length == 0) return;
-      useToastsStore.getState().addToast(
+      addToast(
         t("updates.toasts.translationsDownloaded"),
         t("updates.toasts.translationsDownloadedText", {
           count: newTranslations.length,

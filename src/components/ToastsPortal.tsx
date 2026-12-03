@@ -1,14 +1,10 @@
-import { useToastsStore } from "@/stores/toasts";
+import { useToasts } from "@/hooks/useToasts";
 import { css } from "@emotion/react";
 import { useEffect } from "react";
 import { Button, Toast, ToastContainer } from "react-bootstrap";
 
-export default function Toasts() {
-  const toasts = useToastsStore((store) => store.toasts);
-  const removeToast = useToastsStore((store) => store.removeToast);
-  const removeExpiredToasts = useToastsStore(
-    (store) => store.removeExpiredToasts,
-  );
+export default function ToastsPortal() {
+  const { toasts, removeToast, removeExpiredToasts } = useToasts();
 
   useEffect(() => {
     const intervalId = setInterval(() => {

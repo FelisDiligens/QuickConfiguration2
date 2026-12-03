@@ -1,7 +1,7 @@
 import { commands } from "@/commands/bindings";
+import { addToast } from "@/hooks/useToasts";
 import { updaterService } from "@/services/updater";
 import { useSettingsStore } from "@/stores/settings";
-import { useToastsStore } from "@/stores/toasts";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -21,7 +21,7 @@ export function useUpdateCheckOnStart() {
       if (await commands.isDebug()) return;
       const update = await updaterService.check();
       if (update) {
-        useToastsStore.getState().addToast(
+        addToast(
           t("updates.toasts.updateAvailable"),
           t("updates.toasts.updateAvailableText", {
             version: update?.version,

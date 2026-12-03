@@ -2,10 +2,10 @@ import { commands, DirEntry, ManagedMod } from "@/commands/bindings";
 import { AnyError, commandErrorToString } from "@/commands/errors";
 import Mods from "@/commands/mods";
 import { errorModal, loadingModal, openModal } from "@/hooks/useModal";
+import { addToast } from "@/hooks/useToasts";
 import { createBaseManagedMod } from "@/services/mods";
 import { updateModsStore, useModsStore } from "@/stores/mods";
 import { useProfilesStore } from "@/stores/profiles";
-import { useToastsStore } from "@/stores/toasts";
 import ModInstallationDetailsModal from "@/views/mods/tabs/modOrder/modals/modInstallation/ModInstallationDetailsModal";
 import { path } from "@tauri-apps/api";
 import * as dialog from "@tauri-apps/plugin-dialog";
@@ -222,18 +222,14 @@ export function useModInstallationModals() {
       );
       updateModsStore(update);
 
-      useToastsStore
-        .getState()
-        .addToast(t("mods.modOrderTab.toasts.modInstalled"), modDetails.title);
+      addToast(t("mods.modOrderTab.toasts.modInstalled"), modDetails.title);
     } catch (error) {
       console.error(error);
-      useToastsStore
-        .getState()
-        .addToast(
-          t("mods.modOrderTab.toasts.modInstallFailed"),
-          t("common.error") + ": " + commandErrorToString(error as AnyError),
-          "danger",
-        );
+      addToast(
+        t("mods.modOrderTab.toasts.modInstallFailed"),
+        t("common.error") + ": " + commandErrorToString(error as AnyError),
+        "danger",
+      );
     } finally {
       await loadingModalState.close();
     }

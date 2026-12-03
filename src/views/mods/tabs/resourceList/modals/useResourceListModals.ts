@@ -1,10 +1,10 @@
 import { AnyError, commandErrorToString } from "@/commands/errors";
 import Mods from "@/commands/mods";
 import { confirmModal, openModal } from "@/hooks/useModal";
+import { addToast } from "@/hooks/useToasts";
 import { modsEventBus } from "@/services/mods";
 import { useProfilesStore } from "@/stores/profiles";
 import { useResourceListStore } from "@/stores/resourceList";
-import { useToastsStore } from "@/stores/toasts";
 import _ from "lodash";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -49,7 +49,7 @@ export function useResourceListModals() {
       );
       setResources(newResources);
 
-      useToastsStore.getState().addToast(
+      addToast(
         t("mods.resourceListTab.toasts.addedUnlistedArchives"),
         t("mods.resourceListTab.toasts.addedUnlistedArchivesText", {
           count: _.difference(newResources, resources).length,
@@ -57,13 +57,11 @@ export function useResourceListModals() {
         "success",
       );
     } catch (error) {
-      useToastsStore
-        .getState()
-        .addToast(
-          t("errors.anErrorOccurred"),
-          t("common.error") + ": " + commandErrorToString(error as AnyError),
-          "danger",
-        );
+      addToast(
+        t("errors.anErrorOccurred"),
+        t("common.error") + ": " + commandErrorToString(error as AnyError),
+        "danger",
+      );
     }
   };
 
@@ -79,7 +77,7 @@ export function useResourceListModals() {
       );
       setResources(newResources);
 
-      useToastsStore.getState().addToast(
+      addToast(
         t("mods.resourceListTab.toasts.removedNonExistantArchives"),
         t("mods.resourceListTab.toasts.removedNonExistantArchivesText", {
           count: _.difference(resources, newResources).length,
@@ -87,13 +85,11 @@ export function useResourceListModals() {
         "success",
       );
     } catch (error) {
-      useToastsStore
-        .getState()
-        .addToast(
-          t("errors.anErrorOccurred"),
-          t("common.error") + ": " + commandErrorToString(error as AnyError),
-          "danger",
-        );
+      addToast(
+        t("errors.anErrorOccurred"),
+        t("common.error") + ": " + commandErrorToString(error as AnyError),
+        "danger",
+      );
     }
   };
 
@@ -104,7 +100,7 @@ export function useResourceListModals() {
         await Mods.resourceList.removeGameArchives(resources);
       setResources(newResources);
 
-      useToastsStore.getState().addToast(
+      addToast(
         t("mods.resourceListTab.toasts.removedGameArchives"),
         t("mods.resourceListTab.toasts.removedGameArchivesText", {
           count: _.difference(resources, newResources).length,
@@ -112,13 +108,11 @@ export function useResourceListModals() {
         "success",
       );
     } catch (error) {
-      useToastsStore
-        .getState()
-        .addToast(
-          t("errors.anErrorOccurred"),
-          t("common.error") + ": " + commandErrorToString(error as AnyError),
-          "danger",
-        );
+      addToast(
+        t("errors.anErrorOccurred"),
+        t("common.error") + ": " + commandErrorToString(error as AnyError),
+        "danger",
+      );
     }
   };
 

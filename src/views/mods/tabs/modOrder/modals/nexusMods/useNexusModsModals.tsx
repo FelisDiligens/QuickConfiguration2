@@ -6,13 +6,13 @@ import {
   messageModal,
   openModal,
 } from "@/hooks/useModal";
+import { addToast } from "@/hooks/useToasts";
 import * as nexusmodsApi from "@/services/nexusmods";
 import { useModsStore } from "@/stores/mods";
 import {
   nexusmodsStoreAccountSync,
   useNexusModsStore,
 } from "@/stores/nexusmods";
-import { useToastsStore } from "@/stores/toasts";
 import { parseNexusModsUrl } from "@/utils/nexusmods";
 import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -92,9 +92,7 @@ export function useNexusModsModals() {
         mod.nexusFileId,
       );
 
-      useToastsStore
-        .getState()
-        .addToast(t("mods.modOrderTab.toasts.infoRetrieved"), "", "success");
+      addToast(t("mods.modOrderTab.toasts.infoRetrieved"), "", "success");
     } catch (error) {
       console.error(error);
       void errorModal({ reason: error as AnyError });
@@ -176,13 +174,11 @@ export function useNexusModsModals() {
     try {
       const mods = useModsStore.getState().mods;
       if (mods.length === 0) {
-        useToastsStore
-          .getState()
-          .addToast(
-            t("mods.modOrderTab.toasts.noModsToRetrieveInfo"),
-            "",
-            "secondary",
-          );
+        addToast(
+          t("mods.modOrderTab.toasts.noModsToRetrieveInfo"),
+          "",
+          "secondary",
+        );
         return false;
       }
 
@@ -195,7 +191,7 @@ export function useNexusModsModals() {
         (data) => loadingModalState.update(data),
       );
 
-      useToastsStore.getState().addToast(
+      addToast(
         t("mods.modOrderTab.toasts.infoRetrievedWithCount", {
           count: retrievedCount,
         }),
@@ -229,13 +225,11 @@ export function useNexusModsModals() {
         (data) => loadingModalState.update(data),
       );
 
-      useToastsStore
-        .getState()
-        .addToast(
-          t("mods.modOrderTab.toasts.modsEndorsed", { count: endorsedCount }),
-          "",
-          "success",
-        );
+      addToast(
+        t("mods.modOrderTab.toasts.modsEndorsed", { count: endorsedCount }),
+        "",
+        "success",
+      );
     } catch (error) {
       console.error(error);
       void errorModal({ reason: error as AnyError });
@@ -294,13 +288,11 @@ export function useNexusModsModals() {
         .getState()
         .setMod(key, (mod) => ({ ...mod, nexusFileId: file.fileId }));
 
-      useToastsStore
-        .getState()
-        .addToast(
-          t("mods.modOrderTab.toasts.fileTracked"),
-          modfile.name,
-          "success",
-        );
+      addToast(
+        t("mods.modOrderTab.toasts.fileTracked"),
+        modfile.name,
+        "success",
+      );
     } catch (error) {
       console.error(error);
       void errorModal({ reason: error as AnyError });

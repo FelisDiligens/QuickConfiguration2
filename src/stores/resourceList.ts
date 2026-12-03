@@ -1,6 +1,7 @@
 import { commands } from "@/commands/bindings";
 import { commandErrorToString } from "@/commands/errors";
 import Mods from "@/commands/mods";
+import { addToast } from "@/hooks/useToasts";
 import { windowCloseService } from "@/services/windowCloseService";
 import { subscribeWithSelector, syncStore } from "@/utils/zustand";
 import fastDeepEqual from "fast-deep-equal/es6";
@@ -11,7 +12,6 @@ import { Dispatch } from "react";
 import { create } from "zustand";
 import { useProfilesStore } from "./profiles";
 import { useSettingsStore } from "./settings";
-import { useToastsStore } from "./toasts";
 
 export interface ResourceListStore {
   resources: string[];
@@ -84,13 +84,11 @@ resourceListStoreSync.onLoadRejected((error) => {
 });
 resourceListStoreSync.onSaveRejected((error) => {
   console.error(`Failed to save resource list: ${commandErrorToString(error)}`);
-  useToastsStore
-    .getState()
-    .addToast(
-      t("mods.resourceListTab.toasts.savingFailed"),
-      t("common.error") + ": " + commandErrorToString(error),
-      "danger",
-    );
+  addToast(
+    t("mods.resourceListTab.toasts.savingFailed"),
+    t("common.error") + ": " + commandErrorToString(error),
+    "danger",
+  );
 });
 
 // TODO: Perhaps instead of reloading, invalidate the state? So it only reloads when needed e.g. when navigating back to /mods

@@ -1,4 +1,4 @@
-import Toasts from "@/components/Toasts";
+import ToastsPortal from "@/components/ToastsPortal";
 import Navigation from "@/components/navigation/Navigation";
 import { useNxmRedirect } from "@/hooks/nxm";
 import { useTranslationUpdateOnStart } from "@/hooks/translations";
@@ -21,7 +21,7 @@ function Globals() {
   useGlobalModals();
   return (
     <>
-      <Toasts />
+      <ToastsPortal />
       <ModalPortal />
     </>
   );

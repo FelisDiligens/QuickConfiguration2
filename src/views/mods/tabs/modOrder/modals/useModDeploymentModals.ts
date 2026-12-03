@@ -2,11 +2,11 @@ import { events } from "@/commands/bindings";
 import { AnyError } from "@/commands/errors";
 import Mods from "@/commands/mods";
 import { errorModal, loadingModal } from "@/hooks/useModal";
+import { addToast } from "@/hooks/useToasts";
 import { updateModsStore, useModsStore } from "@/stores/mods";
 import { useProfilesStore } from "@/stores/profiles";
 import { useResourceListStore } from "@/stores/resourceList";
 import { useSettingsStore } from "@/stores/settings";
-import { useToastsStore } from "@/stores/toasts";
 import { formatDuration } from "@/utils";
 import { UnlistenFn } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
@@ -145,7 +145,7 @@ export function useModDeploymentModals() {
         const deployedCount = managedMods.mods.filter(
           (mod) => mod.enabled,
         ).length;
-        useToastsStore.getState().addToast(
+        addToast(
           t("mods.modOrderTab.toasts.modsDeployed"),
           t("mods.modOrderTab.toasts.modsDeployedText", {
             count: deployedCount,
@@ -154,7 +154,7 @@ export function useModDeploymentModals() {
           "success",
         );
       } else {
-        useToastsStore.getState().addToast(
+        addToast(
           t("mods.modOrderTab.toasts.modsRemoved"),
           t("mods.modOrderTab.toasts.modsRemovedText", {
             count: managedMods.state.length,
