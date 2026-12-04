@@ -1,3 +1,4 @@
+import { ToolBar, ToolButton } from "@/components/common";
 import {
   addArchive,
   addUnlistedArchives,
@@ -10,12 +11,11 @@ import {
   faPlusSquare,
 } from "@fortawesome/free-solid-svg-icons";
 import { useTranslation } from "react-i18next";
-import { Toolbar, ToolButton } from "../../common/Toolbar";
 
 export default function ToolRow() {
   const { t } = useTranslation();
   return (
-    <Toolbar>
+    <ToolBar>
       <ToolButton
         icon={faPlusSquare}
         width={120}
@@ -44,6 +44,6 @@ export default function ToolRow() {
       >
         {t("mods.resourceListTab.toolbar.removeGameArchives")}
       </ToolButton>
-    </Toolbar>
+    </ToolBar>
   );
 }

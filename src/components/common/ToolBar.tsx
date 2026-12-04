@@ -117,7 +117,7 @@ export function ToolDropdown(props: {
   );
 }
 
-export function Toolbar(props: { children: React.ReactNode }) {
+export function ToolBar(props: { children: React.ReactNode }) {
   return (
     <div
       css={(theme: AppTheme) => css`

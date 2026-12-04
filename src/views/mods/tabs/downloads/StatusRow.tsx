@@ -1,5 +1,5 @@
+import { StatusBar } from "@/components/common";
 import { useDownloads } from "@/hooks/downloads";
-import { css } from "@emotion/react";
 import {
   faCheck,
   faDownload,
@@ -14,17 +14,7 @@ export default function StatusRow() {
   const { downloads, ongoing } = useDownloads();
 
   return (
-    <div
-      css={css`
-        display: flex;
-        flex: 0 0 auto;
-        padding: 5px;
-        gap: 10px;
-        overflow-x: auto;
-        height: 30px;
-        background-color: var(--bs-tertiary-bg);
-      `}
-    >
+    <StatusBar>
       <Badge bg="secondary">
         {ongoing.length > 0 ? (
           <FontAwesomeIcon icon={faSpinner} spin />
@@ -41,6 +31,6 @@ export default function StatusRow() {
           count: downloads.length,
         })}
       </Badge>
-    </div>
+    </StatusBar>
   );
 }

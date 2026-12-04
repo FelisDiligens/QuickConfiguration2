@@ -23,8 +23,8 @@ export { default as PagePathError } from "./PagePathError";
 export { default as PageTitle, Title } from "./PageTitle";
 export { default as PathEntryRow } from "./PathEntryRow";
 export {
-  default as PreferencesGroup,
   PreferencesCard,
+  default as PreferencesGroup,
 } from "./PreferencesGroup";
 export { default as RadioRow } from "./RadioRow";
 export {
@@ -35,4 +35,6 @@ export { default as Select } from "./Select";
 export { default as Slider } from "./Slider";
 export { default as SliderRow } from "./SliderRow";
 export { default as Spacer } from "./Spacer";
+export { StatusBar } from "./StatusBar";
 export { default as SwitchRow } from "./SwitchRow";
+export { ToolBar, ToolButton, ToolDropdown, ToolSeparator } from "./ToolBar";

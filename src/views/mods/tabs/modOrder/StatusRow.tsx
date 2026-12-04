@@ -1,5 +1,5 @@
+import { StatusBar } from "@/components/common";
 import { useModsStore } from "@/stores/mods";
-import { css } from "@emotion/react";
 import {
   faCheck,
   faTriangleExclamation,
@@ -23,17 +23,7 @@ export default function StatusRow() {
     [mods],
   );
   return (
-    <div
-      css={css`
-        display: flex;
-        flex: 0 0 auto;
-        padding: 5px;
-        gap: 10px;
-        overflow-x: auto;
-        height: 30px;
-        background-color: var(--bs-tertiary-bg);
-      `}
-    >
+    <StatusBar>
       {deploymentNecessary && (
         <Badge bg="warning">
           <FontAwesomeIcon icon={faTriangleExclamation} />
@@ -64,6 +54,6 @@ export default function StatusRow() {
           {t("mods.modOrderTab.statusbar.modsDisabled")}
         </Badge>
       )}
-    </div>
+    </StatusBar>
   );
 }

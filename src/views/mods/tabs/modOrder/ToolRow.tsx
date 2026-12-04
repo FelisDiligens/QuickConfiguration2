@@ -1,3 +1,9 @@
+import {
+  ToolBar,
+  ToolButton,
+  ToolDropdown,
+  ToolSeparator,
+} from "@/components/common";
 import { urls } from "@/info";
 import {
   autoPackBa2Archives,
@@ -44,12 +50,6 @@ import { open } from "@tauri-apps/plugin-shell";
 import { useRef } from "react";
 import { Dropdown } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
-import {
-  Toolbar,
-  ToolButton,
-  ToolDropdown,
-  ToolSeparator,
-} from "../../common/Toolbar";
 
 const appWindow = getCurrentWebviewWindow();
 
@@ -120,7 +120,7 @@ export default function ToolRow() {
   }
 
   return (
-    <Toolbar>
+    <ToolBar>
       <ToolDropdown
         icon={faPlusSquare}
         label={t("mods.modOrderTab.toolbar.installMod")}
@@ -227,6 +227,6 @@ export default function ToolRow() {
       <ToolButton onClick={() => open(urls.wiki.home)} icon={faCircleQuestion}>
         {t("mods.modOrderTab.toolbar.wikiAndGuides")}
       </ToolButton>
-    </Toolbar>
+    </ToolBar>
   );
 }
