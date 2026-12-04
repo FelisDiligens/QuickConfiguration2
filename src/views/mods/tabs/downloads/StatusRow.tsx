@@ -1,6 +1,10 @@
 import { useDownloads } from "@/hooks/downloads";
 import { css } from "@emotion/react";
-import { faDownload, faSpinner } from "@fortawesome/free-solid-svg-icons";
+import {
+  faCheck,
+  faDownload,
+  faSpinner,
+} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Badge } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
@@ -22,7 +26,11 @@ export default function StatusRow() {
       `}
     >
       <Badge bg="secondary">
-        <FontAwesomeIcon icon={faSpinner} spin={ongoing.length > 0} />
+        {ongoing.length > 0 ? (
+          <FontAwesomeIcon icon={faSpinner} spin />
+        ) : (
+          <FontAwesomeIcon icon={faCheck} />
+        )}
         &nbsp;
         {t("mods.downloadsTab.statusbar.ongoing", { count: ongoing.length })}
       </Badge>
