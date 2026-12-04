@@ -5,6 +5,7 @@ import {
   ToolSeparator,
 } from "@/components/common";
 import { urls } from "@/info";
+import { openDragAndDropWindow } from "@/services/dndWindow";
 import {
   autoPackBa2Archives,
   checkForUpdates,
@@ -16,7 +17,6 @@ import {
   importInstalledArchives,
   installFromFile,
   installFromFolder,
-  installFromPaths,
   openArchive,
   readArchiveInfo,
   retrieveModInfoAll,
@@ -42,16 +42,9 @@ import {
   faThumbsUp,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  getCurrentWebviewWindow,
-  WebviewWindow,
-} from "@tauri-apps/api/webviewWindow";
 import { open } from "@tauri-apps/plugin-shell";
-import { useRef } from "react";
 import { Dropdown } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
-
-const appWindow = getCurrentWebviewWindow();
 
 export default function ToolRow() {
   const { t } = useTranslation();
@@ -64,60 +57,6 @@ export default function ToolRow() {
   const deploymentNecessary = useModsStore((store) =>
     store.isDeploymentNecessary(),
   );
-
-  const dndWindow = useRef<WebviewWindow | null>(null);
-
-  function openDragAndDropWindow() {
-    if (dndWindow.current) {
-      dndWindow.current.setFocus().catch(console.error);
-      return;
-    }
-    const webview = new WebviewWindow("dragAndDropWindow", {
-      url: "dnd-window.html",
-      title: t("dragAndDropWindow.title"),
-      dragDropEnabled: true,
-      width: 400,
-      height: 300,
-    });
-
-    webview
-      .once("tauri://created", () => {
-        console.log("Drag and drop window successfully created");
-      })
-      .catch((reason) =>
-        console.error("Couldn't listen to tauri://created:", reason),
-      );
-
-    webview
-      .once("tauri://error", (e) => {
-        console.error("Error creating drag and drop window:", e);
-        dndWindow.current = null;
-      })
-      .catch((reason) =>
-        console.error("Couldn't listen to tauri://error:", reason),
-      );
-
-    webview
-      .once("tauri://destroyed", () => {
-        dndWindow.current = null;
-      })
-      .catch((reason) =>
-        console.error("Couldn't listen to tauri://destroyed:", reason),
-      );
-
-    webview
-      .onDragDropEvent((e) => {
-        if (e.payload.type === "drop") {
-          installFromPaths(e.payload.paths, {}).catch(console.error);
-          appWindow.setFocus().catch(console.error);
-        }
-      })
-      .catch((reason) =>
-        console.error("Couldn't listen to Tauri drag and drop events:", reason),
-      );
-
-    dndWindow.current = webview;
-  }
 
   return (
     <ToolBar>
