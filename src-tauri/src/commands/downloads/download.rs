@@ -2,7 +2,10 @@ use camino::Utf8PathBuf;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tap::TapFallible;
-use tauri::{AppHandle, Emitter};
+use tauri::{
+    AppHandle, Emitter, Listener,
+    async_runtime::{self, spawn},
+};
 use tauri_specta::Event;
 use url::Url;
 
@@ -21,6 +24,15 @@ pub struct DownloadProgress {
     pub percent: f32,
 }
 const DOWNLOAD_PROGRESS_EVENT: &str = "download-progress";
+
+#[derive(Serialize, Deserialize, Debug, Clone, Type, Event)]
+#[serde(rename_all = "camelCase")]
+#[specta(rename = "DownloadAbort")]
+pub struct DownloadAbort {
+    /// Unique ID of the download to abort.
+    pub id: String,
+}
+const DOWNLOAD_ABORT_EVENT: &str = "download-abort";
 
 impl DownloadProgress {
     pub(super) fn with_id(id: &str, progress: utils::download::DownloadProgress) -> Self {
@@ -56,9 +68,28 @@ pub async fn download_with_progress(
     let download_url = Url::parse(&download_url)
         .tap_err(|e| log::error!("Couldn't parse url {download_url}: {e}"))?;
 
+    // Cancellation signal: when a "download-abort" event with this download's id is
+    // received, send via the cancellation signal:
+    let (cancel_tx, mut cancel_rx) = async_runtime::channel::<bool>(size_of::<bool>());
+    let abort_id = id.clone();
+    let abort_event_listener = app.listen(DOWNLOAD_ABORT_EVENT, move |event| {
+        let Ok(abort) = serde_json::from_str::<DownloadAbort>(event.payload()) else {
+            return;
+        };
+        if abort.id != abort_id {
+            return;
+        }
+        let cancel_tx = cancel_tx.clone();
+        spawn(async move {
+            if let Err(e) = cancel_tx.send(true).await {
+                log::warn!("Couldn't send download cancellation signal: {e}");
+            }
+        });
+    });
+
     // Download file:
     log::trace!("Downloading from {download_url} to {download_folder}");
-    let file_path = utils::download::download_file(
+    let result = utils::download::download_file(
         reqwest::Client::new().get(download_url),
         &download_folder,
         None,
@@ -70,8 +101,13 @@ pub async fn download_with_progress(
                 )
                 .tap_err(|e| log::error!("Couldn't send progress event: {e}"));
         },
+        &mut cancel_rx,
     )
-    .await
-    .tap_err(|e| log::error!("Couldn't download file: {e}"))?;
+    .await;
+
+    // Cleaning up event listener:
+    app.unlisten(abort_event_listener);
+
+    let file_path = result.tap_err(|e| log::error!("Couldn't download file: {e}"))?;
     Ok(file_path.to_string_lossy().to_string())
 }

@@ -138,6 +138,7 @@ fn main() {
             features::mods::legacy::ModsMigrationProgress,
             commands::nxm::NXMNewLink,
             commands::downloads::download::DownloadProgress,
+            commands::downloads::download::DownloadAbort,
             commands::downloads::DownloadsChanged,
         ])
         // Tell Tauri Specta to prefer throwing errors in commands instead of returning a `Result<T, E>` union type:

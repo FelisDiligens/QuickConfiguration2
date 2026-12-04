@@ -938,6 +938,7 @@
         "actionInstall": "Install",
         "actionDelete": "Delete",
         "actionShowInFolder": "Show in folder",
+        "actionCancel": "Cancel download",
         "deleteConfirmTitle": "Delete download",
         "deleteConfirmText": "Do you really want to delete the file {{fileName}}?",
         "statusDownloading": "Downloading",
@@ -949,7 +950,8 @@
       "toasts": {
         "downloadStarted": "Download started",
         "downloadCompleted": "Download completed",
-        "downloadFailed": "Download failed"
+        "downloadFailed": "Download failed",
+        "downloadCanceled": "Download canceled"
       }
     },
     "settingsTab": {

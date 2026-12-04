@@ -5,19 +5,20 @@ import { FlexRow } from "@/components/common";
 import { useDownloads } from "@/hooks/downloads";
 import useModinfos from "@/hooks/nexusmods/useModinfos";
 import { confirmModal, errorModal } from "@/hooks/useModal";
+import { downloadService, type OngoingDownload } from "@/services/downloads";
 import { installFromFileWithPath } from "@/services/mods";
-import { type OngoingDownload } from "@/services/downloads";
 import { useModsStore } from "@/stores/mods";
 import { useNexusModsStore } from "@/stores/nexusmods";
 import { formatBytes } from "@/utils";
-import type { ModFilesMap } from "@/utils/nexusmods";
 import {
   type DownloadRow,
   formatDownloadDate,
   resolveModKeyForDownload,
   sortDownloadRows,
 } from "@/utils/downloads";
+import type { ModFilesMap } from "@/utils/nexusmods";
 import { css } from "@emotion/react";
+import { IconProp } from "@fortawesome/fontawesome-svg-core";
 import {
   faCheck,
   faCircleExclamation,
@@ -26,11 +27,18 @@ import {
   faHourglassHalf,
   faSpinner,
   faTrash,
+  faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { dirname } from "@tauri-apps/api/path";
 import { memo, useEffect, useMemo, useState } from "react";
-import { Button, OverlayTrigger, Table, Tooltip } from "react-bootstrap";
+import {
+  Button,
+  ButtonProps,
+  OverlayTrigger,
+  Table,
+  Tooltip,
+} from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 
 type FileSizes = ReadonlyMap<string, number>;
@@ -99,6 +107,24 @@ async function showInFolder(filePath: string) {
   }
 }
 
+function RowButton(props: {
+  variant: ButtonProps["variant"];
+  tooltip: string;
+  icon: IconProp;
+  onClick: () => void;
+}) {
+  return (
+    <OverlayTrigger
+      placement="top"
+      overlay={<Tooltip>{props.tooltip}</Tooltip>}
+    >
+      <Button variant={props.variant} size="sm" onClick={props.onClick}>
+        <FontAwesomeIcon icon={props.icon} />
+      </Button>
+    </OverlayTrigger>
+  );
+}
+
 const DownloadRow = memo(function DownloadRow(
   props: DownloadRow & { fileSizes: FileSizes; modfiles: ModFilesMap },
 ) {
@@ -139,6 +165,16 @@ const DownloadRow = memo(function DownloadRow(
         )} / ${formatBytes(Number.parseInt(download.progress.totalBytes, 10))})`
       : "—";
     fileTime = new Date(download.startedAt).toLocaleString();
+    actions = (
+      <FlexRow gap="8px" css={css`justify-content: flex-end;`}>
+        <RowButton
+          variant="outline-danger"
+          tooltip={t("mods.downloadsTab.table.actionCancel")}
+          icon={faXmark}
+          onClick={() => downloadService.cancelDownload(download.id)}
+        />
+      </FlexRow>
+    );
   } else {
     const download = props.download;
     fileName = download.fileName;
@@ -154,48 +190,24 @@ const DownloadRow = memo(function DownloadRow(
     fileTime = formatDownloadDate(download.downloadedDate);
     actions = (
       <FlexRow gap="8px" css={css`justify-content: flex-end;`}>
-        <OverlayTrigger
-          placement="top"
-          overlay={
-            <Tooltip>{t("mods.downloadsTab.table.actionInstall")}</Tooltip>
-          }
-        >
-          <Button
-            variant="outline-primary"
-            size="sm"
-            onClick={() => installDownload(download)}
-          >
-            <FontAwesomeIcon icon={faDownload} />
-          </Button>
-        </OverlayTrigger>
-        <OverlayTrigger
-          placement="top"
-          overlay={
-            <Tooltip>{t("mods.downloadsTab.table.actionShowInFolder")}</Tooltip>
-          }
-        >
-          <Button
-            variant="outline-secondary"
-            size="sm"
-            onClick={() => void showInFolder(download.filePath)}
-          >
-            <FontAwesomeIcon icon={faFolderOpen} />
-          </Button>
-        </OverlayTrigger>
-        <OverlayTrigger
-          placement="top"
-          overlay={
-            <Tooltip>{t("mods.downloadsTab.table.actionDelete")}</Tooltip>
-          }
-        >
-          <Button
-            variant="outline-danger"
-            size="sm"
-            onClick={() => void deleteDownload(download, t)}
-          >
-            <FontAwesomeIcon icon={faTrash} />
-          </Button>
-        </OverlayTrigger>
+        <RowButton
+          variant="outline-primary"
+          tooltip={t("mods.downloadsTab.table.actionInstall")}
+          icon={faDownload}
+          onClick={() => installDownload(download)}
+        />
+        <RowButton
+          variant="outline-secondary"
+          tooltip={t("mods.downloadsTab.table.actionShowInFolder")}
+          icon={faFolderOpen}
+          onClick={() => void showInFolder(download.filePath)}
+        />
+        <RowButton
+          variant="outline-danger"
+          tooltip={t("mods.downloadsTab.table.actionDelete")}
+          icon={faTrash}
+          onClick={() => void deleteDownload(download, t)}
+        />
       </FlexRow>
     );
   }

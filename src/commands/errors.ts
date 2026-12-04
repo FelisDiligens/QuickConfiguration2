@@ -111,3 +111,12 @@ export function commandErrorIsArchive2Error(
     return false;
   return error.type === "Archive2Error";
 }
+
+export type DownloadError = Extract<CommandError, { type: "DownloadError" }>;
+export function commandErrorIsDownloadError(
+  error: AnyError,
+): error is DownloadError {
+  if (!error || typeof error === "string" || error instanceof Error)
+    return false;
+  return error.type === "DownloadError";
+}

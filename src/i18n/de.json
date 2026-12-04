@@ -938,6 +938,7 @@
         "actionInstall": "Installieren",
         "actionDelete": "Löschen",
         "actionShowInFolder": "Im Explorer öffnen",
+        "actionCancel": "Download abbrechen",
         "deleteConfirmTitle": "Download löschen",
         "deleteConfirmText": "Soll die Datei {{fileName}} wirklich gelöscht werden?",
         "statusDownloading": "Wird heruntergeladen",
@@ -949,7 +950,8 @@
       "toasts": {
         "downloadStarted": "Download gestartet",
         "downloadCompleted": "Download abgeschlossen",
-        "downloadFailed": "Download fehlgeschlagen"
+        "downloadFailed": "Download fehlgeschlagen",
+        "downloadCanceled": "Download abgebrochen"
       }
     },
     "settingsTab": {

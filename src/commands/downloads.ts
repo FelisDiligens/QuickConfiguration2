@@ -1,4 +1,4 @@
-import { commands } from "./bindings";
+import { commands, events } from "./bindings";
 
 /** Wrapper around exported commands from Rust. */
 const Downloads = {
@@ -6,6 +6,9 @@ const Downloads = {
   addDownload: commands.downloadsAddDownload,
   setDownloadStatus: commands.downloadsSetDownloadStatus,
   deleteDownload: commands.downloadsDeleteDownload,
+  events: {
+    downloadAbort: events.downloadAbort,
+  },
 };
 
 export default Downloads;

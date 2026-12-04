@@ -263,6 +263,10 @@ impl From<DownloadError> for CommandError {
                 message: value.to_string(),
                 variant: value.as_ref().to_owned(),
             },
+            DownloadError::Canceled => Self::DownloadError {
+                message: value.to_string(),
+                variant: value.as_ref().to_owned(),
+            },
         }
     }
 }

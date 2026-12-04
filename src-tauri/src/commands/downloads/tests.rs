@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use reqwest::Client;
+use tauri::async_runtime;
 use tempfile::TempDir;
 use tokio::fs;
 use wiremock::matchers::method;
@@ -29,6 +30,7 @@ pub async fn test_progress_events_carry_the_download_id() {
         .await;
 
     let download_id = "7115d44c-e903-440d-93bd-5aaeb7eb551c";
+    let (_cancel_tx, mut cancel_rx) = async_runtime::channel::<bool>(size_of::<bool>());
     let result = download_file(
         Client::new().get(mock_server.uri()),
         tmp_dir.path(),
@@ -39,6 +41,7 @@ pub async fn test_progress_events_carry_the_download_id() {
                 .unwrap()
                 .push(DownloadProgress::with_id(download_id, progress))
         },
+        &mut cancel_rx,
     )
     .await;
 

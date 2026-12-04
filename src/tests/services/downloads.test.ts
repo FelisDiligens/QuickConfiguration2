@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   addDownload: vi.fn(),
   setDownloadStatus: vi.fn(),
   deleteDownload: vi.fn(),
+  downloadAbortEmit: vi.fn(),
   openModal: vi.fn(),
   progressListeners: new Set<(event: { payload: DownloadProgress }) => void>(),
   downloadsChangedListeners: new Set<(event: { payload: Downloads }) => void>(),
@@ -50,6 +51,11 @@ vi.mock("@/commands/downloads", () => ({
     addDownload: mocks.addDownload,
     setDownloadStatus: mocks.setDownloadStatus,
     deleteDownload: mocks.deleteDownload,
+    events: {
+      downloadAbort: {
+        emit: mocks.downloadAbortEmit.mockResolvedValue(undefined),
+      },
+    },
   },
 }));
 
@@ -57,7 +63,13 @@ vi.mock("@/hooks/useModal", () => ({
   openModal: mocks.openModal,
 }));
 
-vi.mock("@/commands/errors", () => ({
+vi.unmock("@tauri-apps/plugin-os");
+vi.mock("@tauri-apps/plugin-os", () => ({
+  platform: vi.fn(() => "linux"),
+}));
+
+vi.mock("@/commands/errors", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/commands/errors")>()),
   commandErrorToString: (error: unknown) => String(error),
 }));
 
@@ -321,7 +333,7 @@ describe("DownloadService", () => {
     await expect(p2).resolves.toBe(pickedFile);
   });
 
-  it("cancelDownload removes the ongoing entry and resolves the queued intervention with undefined", async () => {
+  it("cancelDownload emits a download-abort event, removes the ongoing entry and resolves the queued intervention with undefined", async () => {
     const ctx = await importService();
     let resolveModal!: (value: unknown) => void;
     mocks.openModal.mockImplementationOnce(
@@ -339,9 +351,41 @@ describe("DownloadService", () => {
     expect(snapshot(ctx).ongoing[0].waitingForIntervention).toBe(true);
 
     ctx.downloadService.cancelDownload(id);
+    expect(mocks.downloadAbortEmit).toHaveBeenCalledWith({ id });
     await expect(intervention).resolves.toBeUndefined();
     expect(snapshot(ctx).ongoing.map((d) => d.id)).toEqual([]);
 
     resolveModal(undefined);
+  });
+
+  it("removes the ongoing entry with a canceled toast when the Rust side reports the download as canceled", async () => {
+    const ctx = await importService();
+    ctx.useSettingsStore.setState((state) => ({
+      modManager: { ...state.modManager, downloadPath: "/downloads" },
+    }));
+    mocks.downloadWithProgress.mockRejectedValue({
+      type: "DownloadError",
+      message: "Download canceled",
+      variant: "Canceled",
+    });
+
+    ctx.downloadService.startDownload({
+      url: "https://a/1",
+      fileName: "file.7z",
+    });
+
+    await vi.waitFor(() =>
+      expect(snapshot(ctx).ongoing.map((d) => d.id)).toEqual([]),
+    );
+    expect(mocks.addDownload).not.toHaveBeenCalled();
+    const canceled = toasts(ctx).find(
+      (toast) => toast.title === "mods.downloadsTab.toasts.downloadCanceled",
+    );
+    expect(canceled).toMatchObject({ text: "file.7z", variant: "secondary" });
+    expect(
+      toasts(ctx).find(
+        (toast) => toast.title === "mods.downloadsTab.toasts.downloadFailed",
+      ),
+    ).toBeUndefined();
   });
 });

@@ -2,7 +2,7 @@ pub mod download;
 #[cfg(test)]
 mod tests;
 
-pub use download::{DownloadProgress, download_with_progress};
+pub use download::{DownloadAbort, DownloadProgress, download_with_progress};
 
 use anyhow::anyhow;
 use serde::{Deserialize, Serialize};

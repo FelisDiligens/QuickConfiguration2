@@ -481,6 +481,7 @@ async sanitizeFilename(filename: string, replacement: string) : Promise<string> 
 
 
 export const events = __makeEvents__<{
+downloadAbort: DownloadAbort,
 downloadProgress: DownloadProgress,
 downloadsChanged: DownloadsChanged,
 modsDeployProgress: ModsDeployProgress,
@@ -489,6 +490,7 @@ nxmNewLink: NXMNewLink,
 ssoAbort: NexusModsSSOAbort,
 ssoUpdate: NexusModsSSOUpdate
 }>({
+downloadAbort: "download-abort",
 downloadProgress: "download-progress",
 downloadsChanged: "downloads-changed",
 modsDeployProgress: "mods-deploy-progress",
@@ -595,6 +597,11 @@ export type Download = { id: string; fileName: string; filePath: string; sha256s
  * Key of the mod this download belongs to, if it was started from the update-mod flow.
  */
 modKey?: string | null }
+export type DownloadAbort = { 
+/**
+ * Unique ID of the download to abort.
+ */
+id: string }
 export type DownloadNexusModsSource = { 
 /**
  * Game domain on NexusMods, e.g. "fallout76".

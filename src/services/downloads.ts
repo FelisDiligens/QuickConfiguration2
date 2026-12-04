@@ -10,13 +10,17 @@ import {
   type NexusModsModFiles,
 } from "@/commands/bindings";
 import Downloads from "@/commands/downloads";
-import { type AnyError, commandErrorToString } from "@/commands/errors";
+import {
+  type AnyError,
+  commandErrorIsDownloadError,
+  commandErrorToString,
+} from "@/commands/errors";
+import ChooseCDNLinkModal from "@/components/modals/mods/modDownload/ChooseCDNLinkModal";
+import PickModFileModal from "@/components/modals/mods/modDownload/PickModFileModal";
 import { openModal } from "@/hooks/useModal";
 import { addToast } from "@/hooks/useToasts";
 import { useModalStore } from "@/stores/modals";
 import { useSettingsStore } from "@/stores/settings";
-import ChooseCDNLinkModal from "@/components/modals/mods/modDownload/ChooseCDNLinkModal";
-import PickModFileModal from "@/components/modals/mods/modDownload/PickModFileModal";
 import { t } from "i18next";
 
 /** User interaction a download is waiting for (queued FIFO). */
@@ -25,6 +29,11 @@ export type DownloadIntervention =
   | { type: "pick-cdn"; links: NexusModsDownloadLink[] };
 
 type InterventionChoice = NexusModsDownloadLink | NexusModsModFile;
+
+/** Whether the error is the Rust side reporting that the download was canceled. */
+function isDownloadCanceled(error: AnyError): boolean {
+  return commandErrorIsDownloadError(error) && error.variant === "Canceled";
+}
 
 interface InterventionRequest {
   requestId: string;
@@ -180,6 +189,18 @@ class DownloadService {
         ongoing: this.ongoing.filter((d) => d.id !== download.id),
       });
     } catch (error) {
+      if (isDownloadCanceled(error as AnyError)) {
+        console.log(`Download ${download.id} canceled`);
+        addToast(
+          t("mods.downloadsTab.toasts.downloadCanceled"),
+          download.fileName ?? download.url,
+          "secondary",
+        );
+        this.setState({
+          ongoing: this.ongoing.filter((d) => d.id !== download.id),
+        });
+        return;
+      }
       console.error(
         `Download ${download.id} failed:`,
         commandErrorToString(error as AnyError),
@@ -232,8 +253,13 @@ class DownloadService {
     return promise;
   }
 
-  /** Drops an ongoing download, e.g. when its intervention was cancelled. */
+  /**
+   * Cancels an ongoing download: notifies the Rust side via a "download-abort" event
+   * (which stops the in-flight download and deletes the partial file) and drops the
+   * download locally, e.g. when its intervention was cancelled.
+   */
   public cancelDownload(id: string) {
+    Downloads.events.downloadAbort.emit({ id }).catch(console.error);
     const cancelled = this.interventionQueue.filter(
       (request) => request.downloadId === id,
     );
