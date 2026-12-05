@@ -37,7 +37,8 @@ export interface NexusModsStore {
   setRatelimit: (rateLimit: NexusModsRateLimit | undefined) => void;
 
   getModinfo: (ids: NexusModsModIds) => NexusModsModInfo | undefined;
-  setModinfos: (infos: NexusModsModInfo[]) => void;
+  setModinfos: (modinfos: NexusModsModInfo[]) => void;
+  setModinfoMap: (modinfos: ModInfoMap) => void;
   setEndorseStatus: (
     ids: NexusModsModIds,
     endorseStatus: NexusModsEndorseStatus,
@@ -46,6 +47,7 @@ export interface NexusModsStore {
 
   getModfile: (ids: NexusModsModFileIds) => NexusModsModFileInfo | undefined;
   setModfiles: (modfiles: NexusModsModFileInfo[]) => void;
+  setModfilesMap: (modfiles: ModFilesMap) => void;
   addOrUpdateModfile: (file: NexusModsModFileInfo) => void;
 
   getLatestVersion: (ids: {
@@ -79,6 +81,7 @@ export const useNexusModsStore = create<NexusModsStore>()((set, get) => ({
 
   getModinfo: (ids) => get().modinfos.get(ids),
   setModinfos: (modinfos) => set({ modinfos: new ModInfoMap(modinfos) }),
+  setModinfoMap: (modinfos) => set({ modinfos }),
   setEndorseStatus: (ids, endorseStatus) => {
     const modinfos = get().modinfos.clone();
     const mod = modinfos.get(ids);
@@ -98,6 +101,7 @@ export const useNexusModsStore = create<NexusModsStore>()((set, get) => ({
 
   getModfile: (ids) => get().modfiles.get(ids),
   setModfiles: (modfiles) => set({ modfiles: new ModFilesMap(modfiles) }),
+  setModfilesMap: (modfiles) => set({ modfiles }),
   addOrUpdateModfile: (file) => {
     const modfiles = get().modfiles;
     modfiles.addOrUpdate(file);

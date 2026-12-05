@@ -69,6 +69,10 @@ export class ModFilesMap {
     this.#map.set(ModFilesMap.#toKey(value), value);
   }
 
+  delete(ids: NexusModsModFileIds): boolean {
+    return this.#map.delete(ModFilesMap.#toKey(ids));
+  }
+
   get(obj: ManagedMod | NexusModsModFileIds): NexusModsModFileInfo | undefined {
     if ("url" in obj && "nexusFileId" in obj) {
       const parsed = parseNexusModsUrl(obj.url);

@@ -4,6 +4,8 @@ mod tests;
 
 pub use download::{DownloadAbort, DownloadProgress, download_with_progress};
 
+use std::path::PathBuf;
+
 use anyhow::anyhow;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -70,6 +72,35 @@ pub async fn downloads_add_download(
             .map_err(CommandError::from)?;
         emit_downloads_changed(&app, &downloads);
         Ok(download)
+    })
+    .await
+    .tap_err(|e| log::error!("Couldn't join handle in {}: {}", function_name!(), e))
+    .map_err(CommandError::from)
+    .flatten()
+}
+
+/// Removes all downloads from downloads.json where the file path no longer points
+/// to an existing file and emits a `downloads-changed` event.
+#[tauri::command]
+#[specta::specta]
+#[function_name::named]
+pub async fn downloads_cleanup_downloads(app: AppHandle) -> CommandResult<()> {
+    spawn_blocking(move || {
+        let downloads = get_downloads()
+            .tap_err(|e| log::error!("Couldn't load downloads: {e}"))
+            .map_err(CommandError::from)?;
+        let downloads = Downloads {
+            downloads: downloads
+                .downloads
+                .into_iter()
+                .filter(|download| PathBuf::from(download.file_path.to_string()).is_file())
+                .collect(),
+        };
+        save_downloads(&downloads)
+            .tap_err(|e| log::error!("Couldn't save downloads: {e}"))
+            .map_err(CommandError::from)?;
+        emit_downloads_changed(&app, &downloads);
+        Ok(())
     })
     .await
     .tap_err(|e| log::error!("Couldn't join handle in {}: {}", function_name!(), e))

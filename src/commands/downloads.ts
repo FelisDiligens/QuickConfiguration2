@@ -6,6 +6,7 @@ const Downloads = {
   addDownload: commands.downloadsAddDownload,
   setDownloadStatus: commands.downloadsSetDownloadStatus,
   deleteDownload: commands.downloadsDeleteDownload,
+  cleanupDownloads: commands.downloadsCleanupDownloads,
   events: {
     downloadAbort: events.downloadAbort,
   },

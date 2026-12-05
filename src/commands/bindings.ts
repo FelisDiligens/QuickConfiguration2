@@ -463,6 +463,13 @@ async downloadsSetDownloadStatus(id: string, status: DownloadStatus) : Promise<n
 async downloadsDeleteDownload(id: string, deleteFile: boolean) : Promise<null> {
     return await TAURI_INVOKE("downloads_delete_download", { id, deleteFile });
 },
+/**
+ * Removes all downloads from downloads.json where the file path no longer points
+ * to an existing file and emits a `downloads-changed` event.
+ */
+async downloadsCleanupDownloads() : Promise<null> {
+    return await TAURI_INVOKE("downloads_cleanup_downloads");
+},
 async removeFile(path: string) : Promise<null> {
     return await TAURI_INVOKE("remove_file", { path });
 },

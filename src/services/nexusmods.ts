@@ -1,10 +1,16 @@
 import { ManagedMod } from "@/commands/bindings";
 import NexusMods from "@/commands/nexusmods";
 import { LoadingModalData } from "@/components/modals/LoadingModal";
+import { useModsStore } from "@/stores/mods";
 import { useNexusModsStore } from "@/stores/nexusmods";
 import { Nullish } from "@/types";
-import { parseNexusModsUrl } from "@/utils/nexusmods";
+import {
+  NexusModsModFileIds,
+  NexusModsModIds,
+  parseNexusModsUrl,
+} from "@/utils/nexusmods";
 import { t } from "i18next";
+import { downloadService } from "./downloads";
 
 /** Retrieve info for given mod */
 export async function retrieveModinfo(
@@ -166,4 +172,96 @@ export async function endorseAll(
     endorsedCount++;
   }
   return { endorsedCount };
+}
+
+const modIdsToKey = (ids: NexusModsModIds) =>
+  `${ids.gameDomain}/${ids.gameScopedId}`;
+
+const modFileIdsToKey = (ids: NexusModsModFileIds) =>
+  `${ids.gameDomain}/${ids.gameScopedId}/${ids.fileId}`;
+
+/**
+ * Collects all used/referenced mod and file IDs from installed mods and downloaded files
+ * and removes all metadata that is not used/referenced to reduce file size of `nexusmods/mods.json`.
+ */
+export function cleanupUnusedMetadata() {
+  const usedModIds = new Set<string>();
+  const usedFileIds = new Set<string>();
+
+  // Look through all installed mods (assuming the state is up-to-date)
+  // and adding all ids to the two sets:
+  const mods = useModsStore.getState().mods; // up-to-date if loaded through ModsBoundary
+  for (const mod of mods) {
+    const ids = parseNexusModsUrl(mod.url);
+    if (!ids) continue;
+    const fileId = mod.nexusFileId;
+
+    usedModIds.add(modIdsToKey(ids));
+    if (fileId != null)
+      usedFileIds.add(
+        modFileIdsToKey({
+          ...ids,
+          fileId,
+        }),
+      );
+  }
+
+  // Look through all finished downloads (assuming the state is up-to-date)
+  // and adding all ids to the two sets:
+  const downloads = downloadService.getDownloads(); // up-to-date if downloadService.load was called in the ctor
+  for (const download of downloads) {
+    if (!download.source?.nexusMods) continue;
+    const ids = download.source.nexusMods;
+    const fileId = download.source.nexusMods.fileId;
+
+    usedModIds.add(modIdsToKey(ids));
+    usedFileIds.add(
+      modFileIdsToKey({
+        ...ids,
+        fileId,
+      }),
+    );
+  }
+
+  // Look through all ongoing downloads and adding all ids to the two sets:
+  const ongoingDownloads = downloadService.getOngoingDownloads(); // stays up-to-date if in the short period of time another download isn't added to the list
+  for (const download of ongoingDownloads) {
+    if (!download.source?.nexusMods) continue;
+    const ids = download.source.nexusMods;
+    const fileId = download.source.nexusMods.fileId;
+
+    usedModIds.add(modIdsToKey(ids));
+    usedFileIds.add(
+      modFileIdsToKey({
+        ...ids,
+        fileId,
+      }),
+    );
+  }
+
+  // Look through modinfos collected via API and remove unused metadata:
+  let removedModinfos = 0;
+  const modinfos = useNexusModsStore.getState().modinfos.clone();
+  for (const info of modinfos.toArray()) {
+    if (!usedModIds.has(modIdsToKey(info))) {
+      modinfos.delete(info);
+      removedModinfos++;
+    }
+  }
+  useNexusModsStore.getState().setModinfoMap(modinfos);
+
+  // Look through modfiles collected via API and remove unused metadata:
+  let removedModfiles = 0;
+  const modfiles = useNexusModsStore.getState().modfiles.clone();
+  for (const file of modfiles.toArray()) {
+    if (!usedFileIds.has(modFileIdsToKey(file))) {
+      modfiles.delete(file);
+      removedModfiles++;
+    }
+  }
+  useNexusModsStore.getState().setModfilesMap(modfiles);
+
+  console.log(
+    `[cleanupUnusedMetadata] Removed ${removedModinfos} mod infos and ${removedModfiles} mod files.`,
+  );
 }

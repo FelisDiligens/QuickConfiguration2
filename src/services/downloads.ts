@@ -102,6 +102,14 @@ class DownloadService {
 
   public getSnapshot = (): DownloadsSnapshot => this.snapshot;
 
+  public getDownloads() {
+    return this.downloads;
+  }
+
+  public getOngoingDownloads() {
+    return this.ongoing;
+  }
+
   private emit() {
     this.listeners.forEach((listener) => listener());
   }

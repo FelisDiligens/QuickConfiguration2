@@ -126,6 +126,7 @@ fn main() {
             commands::downloads::downloads_add_download,
             commands::downloads::downloads_set_download_status,
             commands::downloads::downloads_delete_download,
+            commands::downloads::downloads_cleanup_downloads,
             commands::fs::remove_file,
             commands::fs::is_filename_valid,
             commands::fs::is_path_valid,

@@ -28,6 +28,10 @@ export class ModInfoMap {
     this.#map.set(ModInfoMap.#toKey(value), value);
   }
 
+  delete(ids: NexusModsModIds): boolean {
+    return this.#map.delete(ModInfoMap.#toKey(ids));
+  }
+
   get(obj: ManagedMod | NexusModsModIds): NexusModsModInfo | undefined {
     if ("url" in obj) {
       const parsed = parseNexusModsUrl(obj.url);
