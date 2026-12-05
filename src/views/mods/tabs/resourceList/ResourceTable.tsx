@@ -22,6 +22,37 @@ import { Button } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 import { Resource } from "./useMappedResources";
 
+function DragHandleCell() {
+  return (
+    <FontAwesomeIcon
+      icon={faGripVertical}
+      css={css`
+        &:hover {
+          cursor: grab;
+        }
+      `}
+    />
+  );
+}
+
+function ArchiveNameCell(props: { resource: Resource }) {
+  return <b>{props.resource.name}</b>;
+}
+
+function ActionsCell(props: { resource: Resource }) {
+  const { t } = useTranslation();
+  return (
+    <Button
+      variant="outline-danger"
+      size="sm"
+      onClick={() => removeArchive(props.resource.name).catch(console.error)}
+    >
+      <FontAwesomeIcon icon={faFileCircleMinus} />
+      &nbsp;{t("mods.resourceListTab.table.rows.removeButton")}
+    </Button>
+  );
+}
+
 export default function ResourceTable(props: {
   resources: Resource[];
   setResources: Dispatch<SetStateAction<Resource[]>>;
@@ -38,16 +69,7 @@ export default function ResourceTable(props: {
         selector: () => "",
         align: "center",
         grow: 0,
-        cell: () => (
-          <FontAwesomeIcon
-            icon={faGripVertical}
-            css={css`
-              &:hover {
-                cursor: grab;
-              }
-            `}
-          />
-        ),
+        cell: DragHandleCell,
       },
       {
         name: "archiveName",
@@ -56,7 +78,7 @@ export default function ResourceTable(props: {
         filterable: true,
         sortable: true,
         grow: 1,
-        cell: ({ row: resource }) => <b>{resource.name}</b>,
+        cell: ({ row: resource }) => <ArchiveNameCell resource={resource} />,
       },
       {
         name: "modName",
@@ -88,16 +110,7 @@ export default function ResourceTable(props: {
         header: t("mods.resourceListTab.table.header.actions"),
         selector: () => "",
         align: "center",
-        cell: ({ row: resource }) => (
-          <Button
-            variant="outline-danger"
-            size="sm"
-            onClick={() => removeArchive(resource.name).catch(console.error)}
-          >
-            <FontAwesomeIcon icon={faFileCircleMinus} />
-            &nbsp;{t("mods.resourceListTab.table.rows.removeButton")}
-          </Button>
-        ),
+        cell: ({ row: resource }) => <ActionsCell resource={resource} />,
       },
     ],
     [t],

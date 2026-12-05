@@ -105,6 +105,226 @@ function getEndorsementRank(modinfo: NexusModsModInfo | undefined): number {
   }
 }
 
+function DragHandleCell() {
+  return (
+    <FontAwesomeIcon
+      icon={faGripVertical}
+      className="drag-handle"
+      css={css`
+        padding: 5px 10px 2px;
+        &:hover {
+          cursor: grab;
+        }
+      `}
+    />
+  );
+}
+
+function EnableAllHeaderCell(props: {
+  enabledModCount: number;
+  filteredMods: ManagedMod[];
+  onEnableMod: (key: string) => void;
+  onDisableAllMods: () => void;
+}) {
+  return (
+    <Form.Check
+      checked={props.enabledModCount > 0}
+      onChange={(ev) => {
+        if (ev.target.checked) {
+          for (const mod of props.filteredMods) {
+            props.onEnableMod(mod.key);
+          }
+        } else {
+          props.onDisableAllMods();
+        }
+      }}
+    />
+  );
+}
+
+function EnableModCell(props: {
+  mod: ManagedMod;
+  onEnableMod: (key: string) => void;
+  onDisableMod: (key: string) => void;
+}) {
+  return (
+    <Form.Check
+      checked={props.mod.enabled}
+      onChange={(ev) => {
+        if (ev.target.checked) {
+          props.onEnableMod(props.mod.key);
+        } else {
+          props.onDisableMod(props.mod.key);
+        }
+      }}
+    />
+  );
+}
+
+function ModNameCell(props: { mod: ManagedMod }) {
+  const { t } = useTranslation();
+  const { modinfos } = useModinfos();
+  const showNexusModsTitle = useSettingsStore(
+    (store) => store.modManager.showNexusModsTitle,
+  );
+  const selectModByKey = useModsStore((store) => store.selectModByKey);
+  const { mod } = props;
+  const modinfo = modinfos.get(mod);
+  return (
+    <div
+      onClick={() => selectModByKey(mod.key)}
+      css={css`
+        display: flex;
+        flex-direction: column;
+        flex-grow: 1;
+        &:hover {
+          text-decoration: underline;
+          cursor: pointer;
+        }
+      `}
+    >
+      <div>
+        <b>{getModDisplayName(mod, modinfo, showNexusModsTitle)}</b>
+      </div>
+      {modinfo?.author && (
+        <div>
+          {t("mods.modOrderTab.table.rows.byAuthor", {
+            author: modinfo.author,
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function VersionCell(props: { mod: ManagedMod }) {
+  const { modinfos, modfiles } = useModinfos();
+  const { mod } = props;
+  const modinfo = modinfos.get(mod);
+  const modfile = modfiles.get(mod);
+  const latestVersion = determineLatestModVersion({ modinfo, modfile });
+  const isOutdated = isModInstallOutdated({ mod, modinfo, modfile });
+  return (
+    <>
+      <div>{mod.version}</div>
+      {latestVersion && isOutdated && (
+        <div
+          css={css`
+            font-size: 0.8em;
+            font-weight: 600;
+            color: var(--bs-danger) !important;
+          `}
+        >
+          ({latestVersion})
+        </div>
+      )}
+    </>
+  );
+}
+
+function StatusCell(props: { mod: ManagedMod }) {
+  const { t } = useTranslation();
+  const { mod } = props;
+  const state = useModsStore((store) =>
+    store.state.find((entry) => entry.key === mod.key),
+  );
+  const { status, needsDeployment } = getModStatus(mod, state, t);
+  return (
+    <span
+      css={{
+        /*
+         * - Needs deployment: Orange, normal
+         * - Enabled: Black, normal
+         * - Disabled: Gray, italic
+         */
+        color: needsDeployment
+          ? "var(--bs-warning) !important"
+          : mod.enabled
+            ? undefined
+            : "gray !important",
+        fontStyle: !needsDeployment && !mod.enabled ? "italic" : undefined,
+      }}
+    >
+      {status}
+    </span>
+  );
+}
+
+function RootFolderCell(props: { mod: ManagedMod }) {
+  return <code>{props.mod.options.rootFolder || "."}</code>;
+}
+
+function EndorsementCell(props: { mod: ManagedMod }) {
+  const { t } = useTranslation();
+  const { modinfos } = useModinfos();
+  const { mod } = props;
+  const state = useModsStore((store) =>
+    store.state.find((entry) => entry.key === mod.key),
+  );
+  const { needsDeployment } = getModStatus(mod, state, t);
+  const { text, icon } = getEndorsement(modinfos.get(mod), t);
+  return (
+    <span
+      css={{
+        /*
+         * - Endorsed: green
+         * - Abstained: red
+         * - Undecided: inherit
+         * - Undefined: gray
+         */
+        color:
+          modinfos.get(mod)?.endorseStatus === "Endorsed"
+            ? "var(--bs-success) !important"
+            : modinfos.get(mod)?.endorseStatus === "Abstained"
+              ? "var(--bs-danger) !important"
+              : modinfos.get(mod)?.endorseStatus === "Undecided"
+                ? "inherit"
+                : "gray !important",
+        fontStyle: !needsDeployment && !mod.enabled ? "italic" : undefined,
+      }}
+    >
+      {icon ? (
+        <OverlayTrigger overlay={<Tooltip>{text}</Tooltip>}>
+          <FontAwesomeIcon icon={icon} aria-label={text} />
+        </OverlayTrigger>
+      ) : (
+        text
+      )}
+    </span>
+  );
+}
+
+function ActionsCell(props: { mod: ManagedMod }) {
+  const { t } = useTranslation();
+  const { modinfos, modfiles } = useModinfos();
+  const { mod } = props;
+  const modinfo = modinfos.get(mod);
+  const modfile = modfiles.get(mod);
+  const isOutdated = isModInstallOutdated({ mod, modinfo, modfile });
+  return (
+    <FlexRow gap="8px" css={css`justify-content: flex-end;`}>
+      {isOutdated && (
+        <Button
+          variant="outline-primary"
+          size="sm"
+          onClick={() => updateMod(mod.key).catch(console.error)}
+        >
+          <FontAwesomeIcon icon={faCloudArrowDown} />
+          &nbsp;{t("mods.modOrderTab.table.rows.updateButton")}
+        </Button>
+      )}
+      <Button
+        variant="outline-danger"
+        size="sm"
+        onClick={() => deleteMod(mod.key).catch(console.error)}
+      >
+        <FontAwesomeIcon icon={faTrash} />
+        &nbsp;{t("mods.modOrderTab.table.rows.deleteButton")}
+      </Button>
+    </FlexRow>
+  );
+}
+
 export default function ModTable() {
   const { t } = useTranslation();
 
@@ -146,9 +366,6 @@ export default function ModTable() {
   const handleDeleteMod = useCallback((modKey: string) => {
     deleteMod(modKey).catch(console.error);
   }, []);
-  const handleUpdateMod = useCallback((modKey: string) => {
-    updateMod(modKey).catch(console.error);
-  }, []);
 
   const columns = useMemo<TableColumn<ManagedMod, unknown>[]>(
     () => [
@@ -161,18 +378,7 @@ export default function ModTable() {
         css: css`
           padding: 0 !important;
         `,
-        cell: () => (
-          <FontAwesomeIcon
-            icon={faGripVertical}
-            className="drag-handle"
-            css={css`
-              padding: 5px 10px 2px;
-              &:hover {
-                cursor: grab;
-              }
-            `}
-          />
-        ),
+        cell: DragHandleCell,
       },
       {
         name: "enabled",
@@ -180,29 +386,18 @@ export default function ModTable() {
         align: "center",
         grow: 0,
         header: (
-          <Form.Check
-            checked={enabledModCount > 0}
-            onChange={(ev) => {
-              if (ev.target.checked) {
-                for (const mod of filteredMods) {
-                  enableMod(mod.key);
-                }
-              } else {
-                disableAllMods();
-              }
-            }}
+          <EnableAllHeaderCell
+            enabledModCount={enabledModCount}
+            filteredMods={filteredMods}
+            onEnableMod={enableMod}
+            onDisableAllMods={disableAllMods}
           />
         ),
         cell: ({ row: mod }) => (
-          <Form.Check
-            checked={mod.enabled}
-            onChange={(ev) => {
-              if (ev.target.checked) {
-                enableMod(mod.key);
-              } else {
-                disableMod(mod.key);
-              }
-            }}
+          <EnableModCell
+            mod={mod}
+            onEnableMod={enableMod}
+            onDisableMod={disableMod}
           />
         ),
       },
@@ -214,34 +409,7 @@ export default function ModTable() {
         filterable: true,
         sortable: true,
         grow: 1,
-        cell: ({ row: mod }) => {
-          const modinfo = modinfos.get(mod);
-          return (
-            <div
-              onClick={() => selectModByKey(mod.key)}
-              css={css`
-                display: flex;
-                flex-direction: column;
-                flex-grow: 1;
-                &:hover {
-                  text-decoration: underline;
-                  cursor: pointer;
-                }
-              `}
-            >
-              <div>
-                <b>{getModDisplayName(mod, modinfo, showNexusModsTitle)}</b>
-              </div>
-              {modinfo?.author && (
-                <div>
-                  {t("mods.modOrderTab.table.rows.byAuthor", {
-                    author: modinfo.author,
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        },
+        cell: ({ row: mod }) => <ModNameCell mod={mod} />,
       },
       {
         name: "version",
@@ -249,31 +417,7 @@ export default function ModTable() {
         selector: (mod) => mod.version,
         sortable: true,
         align: "center",
-        cell: ({ row: mod }) => {
-          const modinfo = modinfos.get(mod);
-          const modfile = modfiles.get(mod);
-          const latestVersion = determineLatestModVersion({
-            modinfo,
-            modfile,
-          });
-          const isOutdated = isModInstallOutdated({ mod, modinfo, modfile });
-          return (
-            <>
-              <div>{mod.version}</div>
-              {latestVersion && isOutdated && (
-                <div
-                  css={css`
-                    font-size: 0.8em;
-                    font-weight: 600;
-                    color: var(--bs-danger) !important;
-                  `}
-                >
-                  ({latestVersion})
-                </div>
-              )}
-            </>
-          );
-        },
+        cell: ({ row: mod }) => <VersionCell mod={mod} />,
       },
       {
         name: "status",
@@ -282,33 +426,7 @@ export default function ModTable() {
           getModStatus(mod, modStateByKey.get(mod.key), t).status,
         sortable: true,
         align: "center",
-        cell: ({ row: mod }) => {
-          const { status, needsDeployment } = getModStatus(
-            mod,
-            modStateByKey.get(mod.key),
-            t,
-          );
-          return (
-            <span
-              css={{
-                /*
-                 * - Needs deployment: Orange, normal
-                 * - Enabled: Black, normal
-                 * - Disabled: Gray, italic
-                 */
-                color: needsDeployment
-                  ? "var(--bs-warning) !important"
-                  : mod.enabled
-                    ? undefined
-                    : "gray !important",
-                fontStyle:
-                  !needsDeployment && !mod.enabled ? "italic" : undefined,
-              }}
-            >
-              {status}
-            </span>
-          );
-        },
+        cell: ({ row: mod }) => <StatusCell mod={mod} />,
       },
       {
         name: "rootFolder",
@@ -316,7 +434,7 @@ export default function ModTable() {
         selector: (mod) => mod.options.rootFolder || ".",
         sortable: true,
         align: "center",
-        cell: ({ row: mod }) => <code>{mod.options.rootFolder || "."}</code>,
+        cell: ({ row: mod }) => <RootFolderCell mod={mod} />,
       },
       {
         name: "endorsement",
@@ -325,77 +443,14 @@ export default function ModTable() {
         sortValue: (mod) => getEndorsementRank(modinfos.get(mod)),
         sortable: true,
         align: "center",
-        cell: ({ row: mod }) => {
-          const { needsDeployment } = getModStatus(
-            mod,
-            modStateByKey.get(mod.key),
-            t,
-          );
-          const { text, icon } = getEndorsement(modinfos.get(mod), t);
-          return (
-            <span
-              css={{
-                /*
-                 * - Endorsed: green
-                 * - Abstained: red
-                 * - Undecided: inherit
-                 * - Undefined: gray
-                 */
-                color:
-                  modinfos.get(mod)?.endorseStatus === "Endorsed"
-                    ? "var(--bs-success) !important"
-                    : modinfos.get(mod)?.endorseStatus === "Abstained"
-                      ? "var(--bs-danger) !important"
-                      : modinfos.get(mod)?.endorseStatus === "Undecided"
-                        ? "inherit"
-                        : "gray !important",
-                fontStyle:
-                  !needsDeployment && !mod.enabled ? "italic" : undefined,
-              }}
-            >
-              {icon ? (
-                <OverlayTrigger overlay={<Tooltip>{text}</Tooltip>}>
-                  <FontAwesomeIcon icon={icon} aria-label={text} />
-                </OverlayTrigger>
-              ) : (
-                text
-              )}
-            </span>
-          );
-        },
+        cell: ({ row: mod }) => <EndorsementCell mod={mod} />,
       },
       {
         name: "actions",
         header: t("mods.modOrderTab.table.header.actions"),
         selector: () => "",
         align: "center",
-        cell: ({ row: mod }) => {
-          const modinfo = modinfos.get(mod);
-          const modfile = modfiles.get(mod);
-          const isOutdated = isModInstallOutdated({ mod, modinfo, modfile });
-          return (
-            <FlexRow gap="8px" css={css`justify-content: flex-end;`}>
-              {isOutdated && (
-                <Button
-                  variant="outline-primary"
-                  size="sm"
-                  onClick={() => handleUpdateMod(mod.key)}
-                >
-                  <FontAwesomeIcon icon={faCloudArrowDown} />
-                  &nbsp;{t("mods.modOrderTab.table.rows.updateButton")}
-                </Button>
-              )}
-              <Button
-                variant="outline-danger"
-                size="sm"
-                onClick={() => handleDeleteMod(mod.key)}
-              >
-                <FontAwesomeIcon icon={faTrash} />
-                &nbsp;{t("mods.modOrderTab.table.rows.deleteButton")}
-              </Button>
-            </FlexRow>
-          );
-        },
+        cell: ({ row: mod }) => <ActionsCell mod={mod} />,
       },
     ],
     [
@@ -409,7 +464,6 @@ export default function ModTable() {
       modfiles,
       modStateByKey,
       showNexusModsTitle,
-      handleUpdateMod,
       handleDeleteMod,
       t,
     ],

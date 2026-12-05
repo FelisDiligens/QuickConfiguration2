@@ -223,6 +223,54 @@ function RowButton(props: {
   );
 }
 
+function StatusCell(props: { row: DownloadRow }) {
+  const { t } = useTranslation();
+  return (
+    <OverlayTrigger
+      placement="top"
+      overlay={<Tooltip>{getStatusTooltip(props.row, t)}</Tooltip>}
+    >
+      <span>{getStatusIcon(props.row)}</span>
+    </OverlayTrigger>
+  );
+}
+
+function ActionsCell(props: { row: DownloadRow }) {
+  const { t } = useTranslation();
+  const { row } = props;
+  return row.kind === "ongoing" ? (
+    <FlexRow gap="8px" css={css`justify-content: flex-end;`}>
+      <RowButton
+        variant="outline-danger"
+        tooltip={t("mods.downloadsTab.table.actionCancel")}
+        icon={faXmark}
+        onClick={() => downloadService.cancelDownload(row.download.id)}
+      />
+    </FlexRow>
+  ) : (
+    <FlexRow gap="8px" css={css`justify-content: flex-end;`}>
+      <RowButton
+        variant="outline-primary"
+        tooltip={t("mods.downloadsTab.table.actionInstall")}
+        icon={faDownload}
+        onClick={() => installDownload(row.download).catch(console.error)}
+      />
+      <RowButton
+        variant="outline-secondary"
+        tooltip={t("mods.downloadsTab.table.actionShowInFolder")}
+        icon={faFolderOpen}
+        onClick={() => void showInFolder(row.download.filePath)}
+      />
+      <RowButton
+        variant="outline-danger"
+        tooltip={t("mods.downloadsTab.table.actionDelete")}
+        icon={faTrash}
+        onClick={() => void deleteDownload(row.download, t)}
+      />
+    </FlexRow>
+  );
+}
+
 export default function DownloadsTable() {
   const { t } = useTranslation();
   const { downloads, ongoing } = useDownloads();
@@ -277,14 +325,7 @@ export default function DownloadsTable() {
         selector: (row) => row.kind,
         align: "center",
         grow: 0,
-        cell: ({ row }) => (
-          <OverlayTrigger
-            placement="top"
-            overlay={<Tooltip>{getStatusTooltip(row, t)}</Tooltip>}
-          >
-            <span>{getStatusIcon(row)}</span>
-          </OverlayTrigger>
-        ),
+        cell: StatusCell,
       },
       {
         name: "fileName",
@@ -322,40 +363,7 @@ export default function DownloadsTable() {
         header: t("mods.downloadsTab.table.header.actions"),
         selector: () => "",
         align: "center",
-        cell: ({ row }) =>
-          row.kind === "ongoing" ? (
-            <FlexRow gap="8px" css={css`justify-content: flex-end;`}>
-              <RowButton
-                variant="outline-danger"
-                tooltip={t("mods.downloadsTab.table.actionCancel")}
-                icon={faXmark}
-                onClick={() => downloadService.cancelDownload(row.download.id)}
-              />
-            </FlexRow>
-          ) : (
-            <FlexRow gap="8px" css={css`justify-content: flex-end;`}>
-              <RowButton
-                variant="outline-primary"
-                tooltip={t("mods.downloadsTab.table.actionInstall")}
-                icon={faDownload}
-                onClick={() =>
-                  installDownload(row.download).catch(console.error)
-                }
-              />
-              <RowButton
-                variant="outline-secondary"
-                tooltip={t("mods.downloadsTab.table.actionShowInFolder")}
-                icon={faFolderOpen}
-                onClick={() => void showInFolder(row.download.filePath)}
-              />
-              <RowButton
-                variant="outline-danger"
-                tooltip={t("mods.downloadsTab.table.actionDelete")}
-                icon={faTrash}
-                onClick={() => void deleteDownload(row.download, t)}
-              />
-            </FlexRow>
-          ),
+        cell: ActionsCell,
       },
     ],
     [t, modfiles, fileSizes],
