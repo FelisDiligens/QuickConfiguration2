@@ -1,17 +1,109 @@
-import { ManagedMod } from "@/commands/bindings";
-import { Entry, FlexCol, FlexRow } from "@/components/common";
+import {
+  ManagedMod,
+  ModInstallationState,
+  NexusModsModInfo,
+} from "@/commands/bindings";
+import {
+  DataTable,
+  DataTableSearchBar,
+  FlexCol,
+  FlexRow,
+  type TableColumn,
+} from "@/components/common";
 import useModinfos from "@/hooks/nexusmods/useModinfos";
-import { useDragAndDrop } from "@/hooks/useDragAndDrop";
 import { deleteMod, updateMod } from "@/services/mods";
 import { useModsStore } from "@/stores/mods";
 import { useSettingsStore } from "@/stores/settings";
+import {
+  determineLatestModVersion,
+  isModInstallOutdated,
+} from "@/utils/nexusmods";
 import { css } from "@emotion/react";
-import { faSearch, faX } from "@fortawesome/free-solid-svg-icons";
+import {
+  faCloudArrowDown,
+  faGripVertical,
+  faQuestionCircle,
+  faThumbsDown,
+  faThumbsUp,
+  faTrash,
+} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, Form, InputGroup, Table } from "react-bootstrap";
+import { useCallback, useMemo, useState } from "react";
+import { Button, Form, OverlayTrigger, Tooltip } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
-import { ModTableRow } from "./ModTableRow";
+
+function getModDisplayName(
+  mod: ManagedMod,
+  modinfo: NexusModsModInfo | undefined,
+  showNexusModsTitle: boolean,
+) {
+  return showNexusModsTitle && modinfo?.name ? modinfo.name : mod.title;
+}
+
+function getModStatus(
+  mod: ManagedMod,
+  state: ModInstallationState | undefined,
+  t: ReturnType<typeof useTranslation>["t"],
+) {
+  let needsDeployment = false;
+  let status = t("mods.modOrderTab.table.rows.status.enabled");
+  if (mod.enabled && state) {
+    if (mod.options.rootFolder !== state.rootFolder) {
+      needsDeployment = true;
+      status = t("mods.modOrderTab.table.rows.status.redeployPending");
+    }
+  }
+  if (mod.enabled && !state) {
+    status = t("mods.modOrderTab.table.rows.status.deployPending");
+    needsDeployment = true;
+  }
+  if (!mod.enabled && state) {
+    status = t("mods.modOrderTab.table.rows.status.removePending");
+    needsDeployment = true;
+  }
+  if (!mod.enabled && !state)
+    status = t("mods.modOrderTab.table.rows.status.disabled");
+  return { status, needsDeployment };
+}
+
+function getEndorsement(
+  modinfo: NexusModsModInfo | undefined,
+  t: ReturnType<typeof useTranslation>["t"],
+) {
+  switch (modinfo?.endorseStatus) {
+    case "Endorsed":
+      return {
+        text: t("mods.modOrderTab.table.rows.endorsed"),
+        icon: faThumbsUp,
+      };
+    case "Abstained":
+      return {
+        text: t("mods.modOrderTab.table.rows.abstained"),
+        icon: faThumbsDown,
+      };
+    case "Undecided":
+      return {
+        text: t("mods.modOrderTab.table.rows.undecided"),
+        icon: faQuestionCircle,
+      };
+    default:
+      return { text: "-/-", icon: undefined };
+  }
+}
+
+/** Sort rank for the endorsement column: Endorsed first, unendorsed last. */
+function getEndorsementRank(modinfo: NexusModsModInfo | undefined): number {
+  switch (modinfo?.endorseStatus) {
+    case "Endorsed":
+      return 0;
+    case "Abstained":
+      return 1;
+    case "Undecided":
+      return 2;
+    default:
+      return 3;
+  }
+}
 
 export default function ModTable() {
   const { t } = useTranslation();
@@ -22,8 +114,6 @@ export default function ModTable() {
   const enableMod = useModsStore((store) => store.enableMod);
   const disableMod = useModsStore((store) => store.disableMod);
   const disableAllMods = useModsStore((store) => store.disableAllMods);
-  const moveModUp = useModsStore((store) => store.moveModUp);
-  const moveModDown = useModsStore((store) => store.moveModDown);
   const selectedModKey = useModsStore((store) => store.selectedModKey);
   const selectModByKey = useModsStore((store) => store.selectModByKey);
 
@@ -46,293 +136,361 @@ export default function ModTable() {
   const filteredMods = useMemo(
     () =>
       mods.filter((mod) =>
-        mod.title.toLocaleLowerCase().includes(filter.toLocaleLowerCase()),
+        getModDisplayName(mod, modinfos.get(mod), showNexusModsTitle)
+          .toLocaleLowerCase()
+          .includes(filter.toLocaleLowerCase()),
       ),
-    [mods, filter],
+    [mods, filter, modinfos, showNexusModsTitle],
   );
 
-  // Drag and drop:
-  const dndParentRef = useRef<HTMLTableSectionElement | null>(null);
-  useDragAndDrop(mods, setMods, dndParentRef, {
-    dragHandle: ".drag-handle",
-    disabled: !!filter,
-  });
-
-  const [focusedModKey, setFocusedModKey] = useState<string | undefined>();
-  const [pendingFocusModKey, setPendingFocusModKey] = useState<
-    string | undefined
-  >();
-  const [announcement, setAnnouncement] = useState("");
-
-  const focusModKey = (modKey: string) => {
-    setFocusedModKey(modKey);
-    const row = Array.from(
-      dndParentRef.current?.querySelectorAll<HTMLTableRowElement>(
-        "tr[data-mod-key]",
-      ) ?? [],
-    ).find((row) => row.dataset.modKey === modKey);
-    row?.focus({ preventScroll: true });
-  };
-
-  useEffect(() => {
-    if (!pendingFocusModKey) return;
-    setPendingFocusModKey(undefined);
-    focusModKey(pendingFocusModKey);
-  }, [pendingFocusModKey, mods]);
-
-  const rovingModKey =
-    focusedModKey && filteredMods.some((mod) => mod.key === focusedModKey)
-      ? focusedModKey
-      : filteredMods.at(0)?.key;
-
-  const handleEnableMod = useCallback(
-    (modKey: string) => enableMod(modKey),
-    [enableMod],
-  );
-  const handleDisableMod = useCallback(
-    (modKey: string) => disableMod(modKey),
-    [disableMod],
-  );
-  const handleSelectMod = useCallback(
-    (modKey: string) => selectModByKey(modKey),
-    [selectModByKey],
-  );
   const handleDeleteMod = useCallback((modKey: string) => {
     deleteMod(modKey).catch(console.error);
   }, []);
   const handleUpdateMod = useCallback((modKey: string) => {
     updateMod(modKey).catch(console.error);
   }, []);
-  const handleFocusRow = useCallback(
-    (modKey: string) => setFocusedModKey(modKey),
-    [],
+
+  const columns = useMemo<TableColumn<ManagedMod, unknown>[]>(
+    () => [
+      {
+        name: "dragHandle",
+        header: "",
+        selector: () => "",
+        align: "center",
+        grow: 0,
+        css: css`
+          padding: 0 !important;
+        `,
+        cell: () => (
+          <FontAwesomeIcon
+            icon={faGripVertical}
+            className="drag-handle"
+            css={css`
+              padding: 5px 10px 2px;
+              &:hover {
+                cursor: grab;
+              }
+            `}
+          />
+        ),
+      },
+      {
+        name: "enabled",
+        selector: (mod) => mod.enabled,
+        align: "center",
+        grow: 0,
+        header: (
+          <Form.Check
+            checked={enabledModCount > 0}
+            onChange={(ev) => {
+              if (ev.target.checked) {
+                for (const mod of filteredMods) {
+                  enableMod(mod.key);
+                }
+              } else {
+                disableAllMods();
+              }
+            }}
+          />
+        ),
+        cell: ({ row: mod }) => (
+          <Form.Check
+            checked={mod.enabled}
+            onChange={(ev) => {
+              if (ev.target.checked) {
+                enableMod(mod.key);
+              } else {
+                disableMod(mod.key);
+              }
+            }}
+          />
+        ),
+      },
+      {
+        name: "modName",
+        header: t("mods.modOrderTab.table.header.modName"),
+        selector: (mod) =>
+          getModDisplayName(mod, modinfos.get(mod), showNexusModsTitle),
+        filterable: true,
+        sortable: true,
+        grow: 1,
+        cell: ({ row: mod }) => {
+          const modinfo = modinfos.get(mod);
+          return (
+            <div
+              onClick={() => selectModByKey(mod.key)}
+              css={css`
+                display: flex;
+                flex-direction: column;
+                flex-grow: 1;
+                &:hover {
+                  text-decoration: underline;
+                  cursor: pointer;
+                }
+              `}
+            >
+              <div>
+                <b>{getModDisplayName(mod, modinfo, showNexusModsTitle)}</b>
+              </div>
+              {modinfo?.author && (
+                <div>
+                  {t("mods.modOrderTab.table.rows.byAuthor", {
+                    author: modinfo.author,
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        name: "version",
+        header: t("mods.modOrderTab.table.header.version"),
+        selector: (mod) => mod.version,
+        sortable: true,
+        align: "center",
+        cell: ({ row: mod }) => {
+          const modinfo = modinfos.get(mod);
+          const modfile = modfiles.get(mod);
+          const latestVersion = determineLatestModVersion({
+            modinfo,
+            modfile,
+          });
+          const isOutdated = isModInstallOutdated({ mod, modinfo, modfile });
+          return (
+            <>
+              <div>{mod.version}</div>
+              {latestVersion && isOutdated && (
+                <div
+                  css={css`
+                    font-size: 0.8em;
+                    font-weight: 600;
+                    color: var(--bs-danger) !important;
+                  `}
+                >
+                  ({latestVersion})
+                </div>
+              )}
+            </>
+          );
+        },
+      },
+      {
+        name: "status",
+        header: t("mods.modOrderTab.table.header.status"),
+        selector: (mod) =>
+          getModStatus(mod, modStateByKey.get(mod.key), t).status,
+        sortable: true,
+        align: "center",
+        cell: ({ row: mod }) => {
+          const { status, needsDeployment } = getModStatus(
+            mod,
+            modStateByKey.get(mod.key),
+            t,
+          );
+          return (
+            <span
+              css={{
+                /*
+                 * - Needs deployment: Orange, normal
+                 * - Enabled: Black, normal
+                 * - Disabled: Gray, italic
+                 */
+                color: needsDeployment
+                  ? "var(--bs-warning) !important"
+                  : mod.enabled
+                    ? undefined
+                    : "gray !important",
+                fontStyle:
+                  !needsDeployment && !mod.enabled ? "italic" : undefined,
+              }}
+            >
+              {status}
+            </span>
+          );
+        },
+      },
+      {
+        name: "rootFolder",
+        header: t("mods.modOrderTab.table.header.rootFolder"),
+        selector: (mod) => mod.options.rootFolder || ".",
+        sortable: true,
+        align: "center",
+        cell: ({ row: mod }) => <code>{mod.options.rootFolder || "."}</code>,
+      },
+      {
+        name: "endorsement",
+        header: t("mods.modOrderTab.table.header.endorsement"),
+        selector: (mod) => getEndorsement(modinfos.get(mod), t).text,
+        sortValue: (mod) => getEndorsementRank(modinfos.get(mod)),
+        sortable: true,
+        align: "center",
+        cell: ({ row: mod }) => {
+          const { needsDeployment } = getModStatus(
+            mod,
+            modStateByKey.get(mod.key),
+            t,
+          );
+          const { text, icon } = getEndorsement(modinfos.get(mod), t);
+          return (
+            <span
+              css={{
+                /*
+                 * - Endorsed: green
+                 * - Abstained: red
+                 * - Undecided: inherit
+                 * - Undefined: gray
+                 */
+                color:
+                  modinfos.get(mod)?.endorseStatus === "Endorsed"
+                    ? "var(--bs-success) !important"
+                    : modinfos.get(mod)?.endorseStatus === "Abstained"
+                      ? "var(--bs-danger) !important"
+                      : modinfos.get(mod)?.endorseStatus === "Undecided"
+                        ? "inherit"
+                        : "gray !important",
+                fontStyle:
+                  !needsDeployment && !mod.enabled ? "italic" : undefined,
+              }}
+            >
+              {icon ? (
+                <OverlayTrigger overlay={<Tooltip>{text}</Tooltip>}>
+                  <FontAwesomeIcon icon={icon} aria-label={text} />
+                </OverlayTrigger>
+              ) : (
+                text
+              )}
+            </span>
+          );
+        },
+      },
+      {
+        name: "actions",
+        header: t("mods.modOrderTab.table.header.actions"),
+        selector: () => "",
+        align: "center",
+        cell: ({ row: mod }) => {
+          const modinfo = modinfos.get(mod);
+          const modfile = modfiles.get(mod);
+          const isOutdated = isModInstallOutdated({ mod, modinfo, modfile });
+          return (
+            <FlexRow gap="8px" css={css`justify-content: flex-end;`}>
+              {isOutdated && (
+                <Button
+                  variant="outline-primary"
+                  size="sm"
+                  onClick={() => handleUpdateMod(mod.key)}
+                >
+                  <FontAwesomeIcon icon={faCloudArrowDown} />
+                  &nbsp;{t("mods.modOrderTab.table.rows.updateButton")}
+                </Button>
+              )}
+              <Button
+                variant="outline-danger"
+                size="sm"
+                onClick={() => handleDeleteMod(mod.key)}
+              >
+                <FontAwesomeIcon icon={faTrash} />
+                &nbsp;{t("mods.modOrderTab.table.rows.deleteButton")}
+              </Button>
+            </FlexRow>
+          );
+        },
+      },
+    ],
+    [
+      enabledModCount,
+      filteredMods,
+      enableMod,
+      disableMod,
+      disableAllMods,
+      selectModByKey,
+      modinfos,
+      modfiles,
+      modStateByKey,
+      showNexusModsTitle,
+      handleUpdateMod,
+      handleDeleteMod,
+      t,
+    ],
   );
 
-  const moveRow = (mod: ManagedMod, offset: number) => {
-    if (offset < 0) {
-      const newIndex = moveModUp(mod.key);
-      setAnnouncement(
-        t("mods.modOrderTab.table.aria.modMovedUp", {
-          title: mod.title,
-          position: newIndex + 1,
-        }),
-      );
-    } else {
-      const newIndex = moveModDown(mod.key);
-      setAnnouncement(
-        t("mods.modOrderTab.table.aria.modMovedDown", {
-          title: mod.title,
-          position: newIndex + 1,
-        }),
-      );
-    }
-    setPendingFocusModKey(mod.key);
-  };
+  const getRowLabel = useCallback(
+    (mod: ManagedMod) =>
+      getModDisplayName(mod, modinfos.get(mod), showNexusModsTitle),
+    [modinfos, showNexusModsTitle],
+  );
 
-  const handleTabKeyDown = (
-    ev: React.KeyboardEvent<HTMLTableSectionElement>,
-  ) => {
-    if (!(ev.target instanceof HTMLElement)) return;
-    const row = ev.target.closest("tr[data-mod-key]");
-    if (!(row instanceof HTMLTableRowElement)) return;
-    const modKey = row.dataset.modKey;
-    if (!modKey) return;
-    const visibleIndex = filteredMods.findIndex((mod) => mod.key === modKey);
-    if (visibleIndex < 0) return;
-
-    if (ev.target instanceof HTMLButtonElement && !ev.shiftKey) {
-      const nextMod = filteredMods.at(visibleIndex + 1);
-      if (nextMod) {
-        ev.preventDefault();
-        focusModKey(nextMod.key);
-      }
-      return;
-    }
-
-    if (ev.target instanceof HTMLInputElement && ev.shiftKey) {
-      ev.preventDefault();
-      focusModKey(modKey);
-    }
-  };
-
-  const handleKeyDown = (ev: React.KeyboardEvent<HTMLTableSectionElement>) => {
-    if (ev.key === "Tab") handleTabKeyDown(ev);
-    if (!(ev.target instanceof HTMLTableRowElement)) return;
-    const modKey = ev.target.dataset.modKey;
-    if (!modKey) return;
-    const visibleIndex = filteredMods.findIndex((mod) => mod.key === modKey);
-    const mod = filteredMods.at(visibleIndex);
-    if (!mod) return;
-
-    if (ev.key === "ArrowUp" || ev.key === "ArrowDown") {
-      const offset = ev.key === "ArrowUp" ? -1 : 1;
-      if (ev.altKey && filter) return;
-      ev.preventDefault();
-      if (ev.altKey) {
-        moveRow(mod, offset);
-      } else {
-        const nextMod = filteredMods.at(visibleIndex + offset);
-        if (nextMod) focusModKey(nextMod.key);
-      }
-      return;
-    }
-
-    if (ev.key === "Home" || ev.key === "End") {
-      ev.preventDefault();
-      const targetMod =
-        ev.key === "Home" ? filteredMods.at(0) : filteredMods.at(-1);
-      if (targetMod) focusModKey(targetMod.key);
-      return;
-    }
-
-    if (ev.key === "Enter" || ev.key === " ") {
-      ev.preventDefault();
-      selectModByKey(modKey);
-      return;
-    }
-
-    if (ev.key === "Delete" || ev.key === "Backspace") {
-      ev.preventDefault();
-      deleteMod(modKey).catch(console.error);
-    }
-  };
+  const getRowProps = useCallback(
+    (mod: ManagedMod) => {
+      const modinfo = modinfos.get(mod);
+      const state = modStateByKey.get(mod.key);
+      const modName = getModDisplayName(mod, modinfo, showNexusModsTitle);
+      const { status } = getModStatus(mod, state, t);
+      const rootFolder = mod.options.rootFolder || ".";
+      const { text: endorsement } = getEndorsement(modinfo, t);
+      const description = [
+        t("common.mod", { count: 1 }),
+        modName
+          ? modName + t("common.aVersion", { version: mod.version })
+          : undefined,
+        status,
+        t("mods.modOrderTab.table.header.rootFolder") + " " + rootFolder,
+        modinfo?.endorseStatus
+          ? t("mods.modOrderTab.table.header.endorsement") + ": " + endorsement
+          : undefined,
+      ]
+        .filter((x) => !!x)
+        .join(", ");
+      const selected = selectedModKey === mod.key;
+      return {
+        className: [selected ? "selected" : undefined, "allow-drag"]
+          .filter((x) => !!x)
+          .join(" "),
+        draggable: true,
+        "aria-selected": selected,
+        "aria-label": description,
+      };
+    },
+    [modinfos, modStateByKey, showNexusModsTitle, selectedModKey, t],
+  );
 
   return (
     <FlexCol grow css={css`overflow-x: auto;`}>
-      <FlexRow
-        fullWidth
-        center
-        gap="5px"
-        css={css`
-          padding: 5px;
-          & input {
+      <DataTableSearchBar
+        value={filter}
+        onChange={setFilter}
+        placeholder={t("mods.modOrderTab.searchForMod")}
+      />
+      <DataTable
+        columns={columns}
+        data={mods}
+        filter={filter}
+        onFilterChange={setFilter}
+        dataKey="key"
+        rowReordering={{
+          values: mods,
+          setValues: setMods,
+          dragHandle: ".drag-handle",
+        }}
+        keyboardNavigation
+        onRowActivate={(mod) => selectModByKey(mod.key)}
+        onRowDelete={(mod) => handleDeleteMod(mod.key)}
+        getRowLabel={getRowLabel}
+        getRowProps={getRowProps}
+        theadCss={css`
+          & th {
+            font-weight: normal;
+            font-size: inherit;
+            opacity: 1;
+          }
+          & th:nth-of-type(n+3) {
+            font-weight: 600;
             font-size: 0.8em;
+            opacity: 0.6;
           }
         `}
-      >
-        {/* Search row */}
-        <FlexCol css={css`padding: 0 8px;`}>
-          <FontAwesomeIcon icon={faSearch} />
-        </FlexCol>
-        <InputGroup>
-          <Entry
-            value={filter}
-            onChange={setFilter}
-            placeholder={t("mods.modOrderTab.searchForMod")}
-          />
-          {filter && (
-            <Button variant="outline-danger" onClick={() => setFilter("")}>
-              <FontAwesomeIcon icon={faX} />
-            </Button>
-          )}
-        </InputGroup>
-      </FlexRow>
-      <span aria-live="polite" className="visually-hidden">
-        {announcement}
-      </span>
-      <Table
-        hover
-        size="sm"
-        css={css`
-          white-space: nowrap;
-          & td, & th {
-            padding: 5px 10px;
-            vertical-align: middle;
-          }
-          & td.center, & th.center {
-            text-align: center;
-          }
-          & td.expand, & th.expand {
-            width: 100%;
-          }
-          & tr:hover td, & tr.selected td {
-            background-color: var(--bs-table-hover-bg);
-          }
-          & tr:focus-visible {
-            outline: none;
-          }
-          & tr:focus-visible td {
-            box-shadow: inset 0 2px 0 0 var(--bs-primary),
-              inset 0 -2px 0 0 var(--bs-primary);
-          }
-          & tr:focus-visible td:first-of-type {
-            box-shadow: inset 2px 0 0 0 var(--bs-primary),
-              inset 0 2px 0 0 var(--bs-primary),
-              inset 0 -2px 0 0 var(--bs-primary);
-          }
-          & tr:focus-visible td:last-of-type {
-            box-shadow: inset -2px 0 0 0 var(--bs-primary),
-              inset 0 2px 0 0 var(--bs-primary),
-              inset 0 -2px 0 0 var(--bs-primary);
-          }
-        `}
-      >
-        <thead
-          css={css`
-            th:nth-of-type(n+3) {
-              font-weight: 600;
-              font-size: 0.8em;
-              opacity: 0.6;
-            }
-          `}
-        >
-          <tr>
-            <th></th>
-            <th>
-              <Form.Check
-                checked={enabledModCount > 0}
-                onChange={(ev) => {
-                  if (ev.target.checked) {
-                    for (const mod of filteredMods) {
-                      enableMod(mod.key);
-                    }
-                  } else {
-                    disableAllMods();
-                  }
-                }}
-              />
-            </th>
-            <th className="expand">
-              {t("mods.modOrderTab.table.header.modName")}
-            </th>
-            <th className="center">
-              {t("mods.modOrderTab.table.header.version")}
-            </th>
-            <th className="center">
-              {t("mods.modOrderTab.table.header.status")}
-            </th>
-            <th className="center">
-              {t("mods.modOrderTab.table.header.rootFolder")}
-            </th>
-            <th className="center">
-              {t("mods.modOrderTab.table.header.endorsement")}
-            </th>
-            <th className="center">
-              {t("mods.modOrderTab.table.header.actions")}
-            </th>
-          </tr>
-        </thead>
-        <tbody ref={dndParentRef} onKeyDown={handleKeyDown}>
-          {filteredMods.map((mod) => (
-            <ModTableRow
-              key={mod.key}
-              mod={mod}
-              state={modStateByKey.get(mod.key)}
-              modinfo={modinfos.get(mod)}
-              modfile={modfiles.get(mod)}
-              selected={selectedModKey === mod.key}
-              focused={mod.key === rovingModKey}
-              showNexusModsTitle={showNexusModsTitle}
-              onEnable={handleEnableMod}
-              onDisable={handleDisableMod}
-              onSelect={handleSelectMod}
-              onDelete={handleDeleteMod}
-              onUpdate={handleUpdateMod}
-              onFocusRow={handleFocusRow}
-            />
-          ))}
-        </tbody>
-      </Table>
+      />
     </FlexCol>
   );
 }
