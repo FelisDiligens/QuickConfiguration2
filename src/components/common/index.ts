@@ -5,6 +5,14 @@ export { default as CodeError } from "./CodeError";
 export { default as CodeSpan } from "./CodeSpan";
 export { default as ColorPickerRow } from "./ColorPickerRow";
 export { default as ComboRow } from "./ComboRow";
+export {
+  default as DataTable,
+  DataTableSearchBar,
+  type DataTableProps,
+  type DataTableRowReordering,
+  type DataTableSearchBarProps,
+  type TableColumn,
+} from "./DataTable";
 export { default as Entry } from "./Entry";
 export { default as EntryRow } from "./EntryRow";
 export { ErrorAlert, PageErrorAlert } from "./ErrorAlert";
