@@ -28,6 +28,11 @@ vi.mock("@/utils/zustand", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/zustand")>()),
   syncStore: vi.fn(() => ({
     load: vi.fn().mockResolvedValue(null),
+    getLoadState: vi.fn(() => ({
+      isPending: false,
+      hasLoaded: false,
+      error: null,
+    })),
     cancelSave: vi.fn(),
     onLoadResolved: vi.fn(),
     onLoadRejected: vi.fn(),

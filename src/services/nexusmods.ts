@@ -1,8 +1,11 @@
 import { ManagedMod } from "@/commands/bindings";
 import NexusMods from "@/commands/nexusmods";
 import { LoadingModalData } from "@/components/modals/LoadingModal";
-import { useModsStore } from "@/stores/mods";
-import { useNexusModsStore } from "@/stores/nexusmods";
+import { modsStoreSync, useModsStore } from "@/stores/mods";
+import {
+  nexusmodsStoreModinfoSync,
+  useNexusModsStore,
+} from "@/stores/nexusmods";
 import { Nullish } from "@/types";
 import {
   NexusModsModFileIds,
@@ -265,3 +268,15 @@ export function cleanupUnusedMetadata() {
     `[cleanupUnusedMetadata] Removed ${removedModinfos} mod infos and ${removedModfiles} mod files.`,
   );
 }
+
+let cleanedUp = false;
+const maybeCleanup = () => {
+  if (cleanedUp) return;
+  if (!modsStoreSync.getLoadState().hasLoaded) return;
+  if (!nexusmodsStoreModinfoSync.getLoadState().hasLoaded) return;
+  cleanedUp = true;
+  cleanupUnusedMetadata();
+};
+modsStoreSync.onLoadResolved(maybeCleanup);
+nexusmodsStoreModinfoSync.onLoadResolved(maybeCleanup);
+maybeCleanup();
