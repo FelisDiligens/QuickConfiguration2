@@ -1,5 +1,5 @@
 import { nxmLinksQueueService } from "@/services/nxm";
-import { activeTabAtom } from "@/views/mods/ModsView";
+import { activeTabAtom } from "@/views/mods/atoms";
 import { useSetAtom } from "jotai";
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";

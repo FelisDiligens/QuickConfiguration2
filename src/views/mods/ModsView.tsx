@@ -11,17 +11,15 @@ import {
   faPuzzlePiece,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { atom, useAtom } from "jotai";
+import { useAtom } from "jotai";
 import { Tab, Tabs } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
+import { activeTabAtom, type ModPageTabs } from "./atoms";
 import MigrationBoundary from "./legacy/MigrationBoundary";
 import DownloadsTab from "./tabs/downloads/DownloadsTab";
 import ModOrderTab from "./tabs/modOrder/ModOrderTab";
 import ResourceListTab from "./tabs/resourceList/ResourceListTab";
 import SettingsTab from "./tabs/settings/SettingsTab";
-
-type Tabs = "modorder" | "resourcelist" | "downloads" | "settings";
-export const activeTabAtom = atom<Tabs>("modorder");
 
 function ModsPageContainer({ children }: { children: React.ReactNode }) {
   return (
@@ -70,7 +68,7 @@ function SuspendedModsView() {
     <ModsPageContainer>
       <Tabs
         activeKey={activeTab}
-        onSelect={(k) => setActiveTab(k as Tabs)}
+        onSelect={(k) => setActiveTab(k as ModPageTabs)}
         transition={false}
       >
         <Tab
