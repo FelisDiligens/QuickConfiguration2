@@ -55,6 +55,16 @@ pub fn create_thumbnail_safe<P: AsRef<Path>>(
         return src_path.as_ref().to_path_buf();
     };
 
+    // If the source file contains the suffix itself, skip it:
+    if let Some(stem) = src_path.as_ref().file_stem()
+        && let Some(suffix) = suffix
+        && let Some(stem_str) = stem.to_str()
+        && stem_str.ends_with(suffix)
+    {
+        // Assume that we don't want to make thumbnails of thumbnails:
+        return src_path.as_ref().to_path_buf();
+    }
+
     // Determine image file name:
     let file_name = src_path.as_ref().file_name();
     // If file name couldn't be determined, fallback to source path:

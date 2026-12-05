@@ -89,3 +89,34 @@ fn test_create_thumbnail_safe_with_suffix() {
     assert!(thumb_dir.is_dir());
     assert!(thumb_file.is_file());
 }
+
+#[test]
+fn test_create_thumbnail_safe_skip_dst_if_suffix_matches() {
+    let tmp_dir = TempDir::new().unwrap();
+    let orig_file = Path::new("tests/fixtures/pixel.png").to_path_buf();
+    assert!(orig_file.is_file());
+
+    let src_file = tmp_dir.path().join("pixel.png");
+    std::fs::copy(orig_file, &src_file).unwrap();
+    assert!(src_file.is_file());
+
+    let thumb_file = tmp_dir.path().join("pixel-thumb.png");
+    let thumb_thumb_file = tmp_dir.path().join("pixel-thumb-thumb.png");
+    assert!(!thumb_file.exists());
+    assert!(!thumb_thumb_file.exists());
+
+    // Run the thumbnailer twice:
+    thumbnails::create_thumbnail_safe(src_file.as_path(), Some(tmp_dir.path()), Some("-thumb"));
+    thumbnails::create_thumbnail_safe(src_file.as_path(), Some(tmp_dir.path()), Some("-thumb"));
+
+    // Only one thumbnail should exist:
+    assert!(thumb_file.is_file());
+    assert!(!thumb_thumb_file.exists());
+
+    // Run the thumbnailer on the thumbnail itself:
+    thumbnails::create_thumbnail_safe(thumb_file.as_path(), Some(tmp_dir.path()), Some("-thumb"));
+
+    // Only one thumbnail should exist:
+    assert!(thumb_file.is_file());
+    assert!(!thumb_thumb_file.exists());
+}

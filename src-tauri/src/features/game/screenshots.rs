@@ -52,6 +52,8 @@ pub fn get_game_screenshots<P: AsRef<Path>>(
     Ok(screenshots)
 }
 
+const THUMBNAIL_SUFFIX: &str = "-thumbnail";
+
 /// Searches and returns photos from the ini parent path.
 pub fn get_game_photos<P: AsRef<Path>>(ini_path: P) -> Result<Vec<Screenshot>> {
     let mut photos = Vec::new();
@@ -65,11 +67,21 @@ pub fn get_game_photos<P: AsRef<Path>>(ini_path: P) -> Result<Vec<Screenshot>> {
                 .tap_err(|err| {
                     log::error!("Couldn't get directory entries for `Photos` subdirectory: {err}")
                 })?
+                .filter(|path| {
+                    if let Some(stem) = path.file_stem()
+                        && let Some(stem_str) = stem.to_str()
+                        && stem_str.ends_with(THUMBNAIL_SUFFIX)
+                    {
+                        false
+                    } else {
+                        true
+                    }
+                })
                 .map(|path| Screenshot {
                     thumbnail_path: create_thumbnail_safe(
                         &path,
                         Some(&photos_path),
-                        Some("-thumbnail"),
+                        Some(THUMBNAIL_SUFFIX),
                     ),
                     path,
                 }),
