@@ -81,14 +81,16 @@ pub async fn downloads_add_download(
 
 /// Removes all downloads from downloads.json where the file path no longer points
 /// to an existing file and emits a `downloads-changed` event.
+/// Returns the amount of downloads that were deleted.
 #[tauri::command]
 #[specta::specta]
 #[function_name::named]
-pub async fn downloads_cleanup_downloads(app: AppHandle) -> CommandResult<()> {
+pub async fn downloads_cleanup_downloads(app: AppHandle) -> CommandResult<u32> {
     spawn_blocking(move || {
         let downloads = get_downloads()
             .tap_err(|e| log::error!("Couldn't load downloads: {e}"))
             .map_err(CommandError::from)?;
+        let before_count = downloads.downloads.len();
         let downloads = Downloads {
             downloads: downloads
                 .downloads
@@ -96,11 +98,12 @@ pub async fn downloads_cleanup_downloads(app: AppHandle) -> CommandResult<()> {
                 .filter(|download| PathBuf::from(download.file_path.to_string()).is_file())
                 .collect(),
         };
+        let after_count = downloads.downloads.len();
         save_downloads(&downloads)
             .tap_err(|e| log::error!("Couldn't save downloads: {e}"))
             .map_err(CommandError::from)?;
         emit_downloads_changed(&app, &downloads);
-        Ok(())
+        Ok((before_count - after_count).try_into().unwrap_or(0))
     })
     .await
     .tap_err(|e| log::error!("Couldn't join handle in {}: {}", function_name!(), e))

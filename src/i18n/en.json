@@ -947,11 +947,19 @@
         "statusDownloaded": "Downloaded",
         "statusInstalled": "Installed"
       },
+      "toolbar": {
+        "removeDeletedFiles": "Remove deleted files"
+      },
       "toasts": {
         "downloadStarted": "Download started",
         "downloadCompleted": "Download completed",
         "downloadFailed": "Download failed",
-        "downloadCanceled": "Download canceled"
+        "downloadCanceled": "Download canceled",
+        "removedDeletedDownloads": "Removed deleted downloads",
+        "removedDeletedDownloadsText_zero": "No downloads removed, all files still exist",
+        "removedDeletedDownloadsText_one": "Removed {{count}} download whose file was deleted",
+        "removedDeletedDownloadsText_other": "Removed {{count}} downloads whose files were deleted",
+        "removeDeletedDownloadsFailed": "Couldn't remove deleted downloads"
       }
     },
     "settingsTab": {

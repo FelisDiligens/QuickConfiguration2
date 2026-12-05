@@ -947,11 +947,19 @@
         "statusDownloaded": "Heruntergeladen",
         "statusInstalled": "Installiert"
       },
+      "toolbar": {
+        "removeDeletedFiles": "Gelöschte Dateien entfernen"
+      },
       "toasts": {
         "downloadStarted": "Download gestartet",
         "downloadCompleted": "Download abgeschlossen",
         "downloadFailed": "Download fehlgeschlagen",
-        "downloadCanceled": "Download abgebrochen"
+        "downloadCanceled": "Download abgebrochen",
+        "removedDeletedDownloads": "Gelöschte Downloads entfernt",
+        "removedDeletedDownloadsText_zero": "Keine Downloads entfernt, alle Dateien existieren noch",
+        "removedDeletedDownloadsText_one": "{{count}} Download entfernt, dessen Datei gelöscht wurde",
+        "removedDeletedDownloadsText_other": "{{count}} Downloads entfernt, deren Dateien gelöscht wurden",
+        "removeDeletedDownloadsFailed": "Gelöschte Downloads konnten nicht entfernt werden"
       }
     },
     "settingsTab": {

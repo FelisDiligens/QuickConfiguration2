@@ -2,6 +2,7 @@ import { FlexCol } from "@/components/common";
 import { css } from "@emotion/react";
 import DownloadsTable from "./DownloadsTable";
 import StatusRow from "./StatusRow";
+import ToolRow from "./ToolRow";
 
 export default function DownloadsTab() {
   return (
@@ -12,6 +13,7 @@ export default function DownloadsTab() {
         overflow: hidden;
       `}
     >
+      <ToolRow />
       <DownloadsTable />
       <StatusRow />
     </FlexCol>
