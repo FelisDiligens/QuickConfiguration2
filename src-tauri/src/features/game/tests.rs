@@ -27,12 +27,13 @@ fn test_get_game_screenshots() {
 fn test_get_game_photos() {
     let tmp_dir = TempDir::new().unwrap();
     let photos_path = tmp_dir.path().join("Photos").join("subdir");
+    let thumbnails_path = tmp_dir.path().join("Thumbnails").join("subdir");
     fs::create_dir_all(&photos_path).unwrap();
 
     let jpg_file = Path::new("tests/fixtures/pixel.jpg");
     fs::copy(jpg_file, photos_path.join("pixel.jpg")).unwrap();
 
-    let thumbnail_file = photos_path.join("pixel-thumbnail.jpg");
+    let thumbnail_file = thumbnails_path.join("pixel-thumbnail.jpg");
     assert!(!thumbnail_file.exists());
     let screenshots = screenshots::get_game_photos(tmp_dir.path()).unwrap();
     assert!(screenshots.len() == 1);
