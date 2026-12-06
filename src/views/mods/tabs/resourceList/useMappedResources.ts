@@ -20,11 +20,20 @@ export interface Resource {
   exists: boolean;
 }
 
-/** Inputs (besides the resource names) that the mapped resources are derived from. */
+/**
+ * Inputs (besides the resource names) that the mapped resources are derived from.
+ * The arrays are stored sorted by key because they are compared with `_.isEqual`:
+ * a pure reordering (e.g. drag & drop in the mod order tab) must not count as a
+ * change and trigger a re-map.
+ */
 interface MappingInputs {
   mods: ManagedMod[];
   modState: ModInstallationState[];
   dataPath: string | undefined;
+}
+
+function byKey<T extends { key: string }>(a: T, b: T) {
+  return a.key.localeCompare(b.key);
 }
 
 /**
@@ -46,7 +55,11 @@ export function useMappedResources() {
   const lastInputsRef = useRef<MappingInputs | undefined>(undefined);
 
   useEffect(() => {
-    const inputs: MappingInputs = { mods, modState, dataPath };
+    const inputs: MappingInputs = {
+      mods: [...mods].sort(byKey),
+      modState: [...modState].sort(byKey),
+      dataPath,
+    };
 
     // When dragging and dropping, we don't really want to call the expensive `mapResources` function.
     // Let's determine if the two arrays are identical (except for the metadata ofc):
@@ -56,7 +69,8 @@ export function useMappedResources() {
         ([resource, mappedResource]) => resource !== mappedResource?.name,
       ) === undefined;
     // Also skip re-mapping if the inputs the mapping was derived from haven't changed
-    // (e.g. after deploying, when the resource list is set again with identical names):
+    // (e.g. after deploying, when the resource list is set again with identical names,
+    // or when only the mod order changed):
     const alreadyMapped =
       namesMatch && _.isEqual(lastInputsRef.current, inputs);
     if (alreadyMapped) return;

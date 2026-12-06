@@ -273,6 +273,47 @@ describe("useMappedResources", () => {
     expect(getDeployedArchives).toHaveBeenCalledTimes(1);
   });
 
+  it("does not re-map when only the mod order changes (drag and drop in the mod order tab)", async () => {
+    const mod1 = createMod("mod-1", "Mod One");
+    const mod2 = createMod("mod-2", "Mod Two");
+    setStores({
+      resources: ["mod-mod-1.ba2", "mod-mod-2.ba2"],
+      mods: [mod1, mod2],
+      state: [createState("mod-1"), createState("mod-2")],
+    });
+    getDeployedArchives.mockResolvedValue([
+      { modId: "mod-1", archiveName: "mod-mod-1.ba2" } as DeployedArchive,
+      { modId: "mod-2", archiveName: "mod-mod-2.ba2" } as DeployedArchive,
+    ]);
+    getArchiveFileInfos.mockResolvedValue([
+      createFileInfo("mod-mod-1.ba2", true, "100"),
+      createFileInfo("mod-mod-2.ba2", true, "200"),
+    ]);
+
+    const { result } = renderHook(() => useMappedResources());
+    await waitFor(() =>
+      expect(result.current.mappedResources.map((r) => r.modName)).toEqual([
+        "Mod One",
+        "Mod Two",
+      ]),
+    );
+    expect(getDeployedArchives).toHaveBeenCalledTimes(1);
+    expect(getArchiveFileInfos).toHaveBeenCalledTimes(1);
+
+    // Simulate a pure reorder of the mods store:
+    act(() => {
+      useModsStore.setState({ mods: [mod2, mod1] });
+    });
+
+    // The expensive mapping is not repeated and the mapped resources are unchanged:
+    expect(getDeployedArchives).toHaveBeenCalledTimes(1);
+    expect(getArchiveFileInfos).toHaveBeenCalledTimes(1);
+    expect(result.current.mappedResources.map((r) => r.modName)).toEqual([
+      "Mod One",
+      "Mod Two",
+    ]);
+  });
+
   it("falls back to unmapped resources when mapping fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     setStores({ resources: ["a.ba2"] });
