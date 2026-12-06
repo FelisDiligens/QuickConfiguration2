@@ -7,58 +7,21 @@ import { removeArchive } from "@/services/mods";
 import { formatBytes } from "@/utils";
 import { css } from "@emotion/react";
 import {
-  faFileCircleMinus,
-  faGripVertical,
-} from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
   Dispatch,
   SetStateAction,
   useCallback,
   useMemo,
   useState,
 } from "react";
-import { Button } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
+import { ActionsCell, ArchiveNameCell, DragHandleCell } from "./table/cells";
 import { Resource } from "./useMappedResources";
-
-function DragHandleCell() {
-  return (
-    <FontAwesomeIcon
-      icon={faGripVertical}
-      css={css`
-        &:hover {
-          cursor: grab;
-        }
-      `}
-    />
-  );
-}
-
-function ArchiveNameCell(props: { resource: Resource }) {
-  return <b>{props.resource.name}</b>;
-}
-
-function ActionsCell(props: { resource: Resource }) {
-  const { t } = useTranslation();
-  return (
-    <Button
-      variant="outline-danger"
-      size="sm"
-      onClick={() => removeArchive(props.resource.name).catch(console.error)}
-    >
-      <FontAwesomeIcon icon={faFileCircleMinus} />
-      &nbsp;{t("mods.resourceListTab.table.rows.removeButton")}
-    </Button>
-  );
-}
 
 export default function ResourceTable(props: {
   resources: Resource[];
   setResources: Dispatch<SetStateAction<Resource[]>>;
 }) {
   const { t } = useTranslation();
-
   const [filter, setFilter] = useState("");
 
   const columns = useMemo<TableColumn<Resource, unknown>[]>(

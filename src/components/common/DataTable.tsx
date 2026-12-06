@@ -18,6 +18,7 @@ import {
   globalFilteringFeature,
   rowSortingFeature,
   sortFn_alphanumeric,
+  sortFn_datetime,
   sortFn_text,
   tableFeatures,
   useTable,
@@ -28,6 +29,7 @@ import _ from "lodash";
 import {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -54,6 +56,11 @@ export interface TableColumn<TRow extends RowData, TItem = unknown> {
    * values, so objects would all compare equal). Only used when `sortable`.
    */
   sortValue?: (row: TRow) => string | number | boolean | null | undefined;
+  /**
+   * If sortValue is not set, determines which TanStack Table sortFn is used.
+   * Falls back to "auto".
+   */
+  sortFn?: "alphanumeric" | "text" | "datetime";
   /** Custom cell renderer. Defaults to the plain selector value. */
   cell?: (ctx: { row: TRow; value: TItem; rowIndex: number }) => ReactNode;
   /** Custom header content. Defaults to `name`. */
@@ -81,7 +88,12 @@ export interface DataTableRowReordering<TRow> {
   dragHandle?: string;
 }
 
+export interface DataTableHandle<TRow extends RowData> {
+  getFilteredRows: () => readonly TRow[];
+}
+
 export interface DataTableProps<TRow extends RowData, TItem = unknown> {
+  ref?: React.Ref<DataTableHandle<TRow>>;
   /** Defines the table's columns. */
   columns: readonly TableColumn<TRow, TItem>[];
   /** Defines the data that is used to build the table's rows. */
@@ -121,6 +133,7 @@ const features = tableFeatures({
   sortFns: {
     alphanumeric: sortFn_alphanumeric,
     text: sortFn_text,
+    datetime: sortFn_datetime,
   },
   columnFilteringFeature,
   globalFilteringFeature,
@@ -261,7 +274,7 @@ export default function DataTable<TRow extends RowData, TItem = unknown>(
                     sortValue(rowA.original),
                     sortValue(rowB.original),
                   )
-              : "alphanumeric",
+              : (column.sortFn ?? "auto"),
           cell: (info) => {
             const value = info.getValue() as TItem;
             if (column.cell)
@@ -304,6 +317,11 @@ export default function DataTable<TRow extends RowData, TItem = unknown>(
 
   const rows = table.getRowModel().rows;
   const sorting = table.state.sorting;
+
+  useImperativeHandle(props.ref, () => ({
+    getFilteredRows: () =>
+      Object.freeze(table.getRowModel().rows.map((row) => row.original)),
+  }));
 
   // Rows may only be reordered while the displayed order is the original list
   // order, i.e. no filter hides rows and no column sorting is applied. Otherwise
