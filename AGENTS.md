@@ -153,13 +153,22 @@ Please use the following commands while working on the code base:
 **General**
 - Follow the code style of the existing files.
 - Avoid deeply nested code, keep logic as flat as possible.
-- Don't use comments in the code. The code should be self-documentating.
 - If the unit tests you wrote are failing due to bugs in the tested code, let them fail. Don't comment out asserts, just to make the test work.
 - Markdown files (`*.md`, e.g. `CHANGELOG.md`) are edited manually and are not kept prettier-formatted. If one shows up as modified in git, assume the change was intentional: do not run the formatter over it and do not revert it with `git checkout` / `git restore` unless explicitly asked to.
 
+**Comments**
+Prefer making code explain itself: rename, restructure, or add types before reaching for a comment.
+When you do comment, explain intent, clarify what isn't obvious, or warn about consequences of changing the code (link the issue for workarounds).
+For longer operations, brief step-by-step comments are fine as signposts: state what each step is for, don't narrate the syntax, and don't comment steps whose code is already obvious.
+Never add redundant or obvious comments. When changing code, update or remove comments that no longer hold.
+
+**Documentation**
+Document the public API with the language's doc comment format (JSDoc for JS/TS, /// rustdoc for Rust): every exported function, type, and module gets a doc comment stating what it does, its parameters and return value, and how it can fail.
+Doc comments describe the contract for callers who won't read the implementation; inline comments explain why the code looks the way it does. When a signature changes, its doc comment changes with it.
+
 **Rust**
 - Prefer to split up imports in Rust code.
-- Never use `unwrap` or `expect`. Always try to propagate errors with `?` operator. This does not include `unwrap_or` or `unwrap_or_default`.
+- Never use `unwrap` or `expect`. Always try to propagate errors with `?` operator. This does not include `unwrap_or` or `unwrap_or_default` and it does not apply within unit tests.
 - Always log errors (e.g. with `tap_err`) and add additional log messages where it might be informative.
 - Create test functions (`#[test]`) and run nextest to check if code works. Don't compile code with `rustc` to run tests.
 
