@@ -1,99 +1,69 @@
-import {
-  ManagedMod,
-  ModInstallationState,
-  NexusModsModInfo,
-} from "@/commands/bindings";
+import { NexusModsModInfo } from "@/commands/bindings";
 import {
   DataTable,
   DataTableSearchBar,
   FlexCol,
-  FlexRow,
   type TableColumn,
 } from "@/components/common";
-import useModinfos from "@/hooks/nexusmods/useModinfos";
-import { deleteMod, updateMod } from "@/services/mods";
+import { DataTableHandle } from "@/components/common/DataTable";
+import { deleteMod } from "@/services/mods";
 import { useModsStore } from "@/stores/mods";
-import { useSettingsStore } from "@/stores/settings";
-import {
-  determineLatestModVersion,
-  isModInstallOutdated,
-} from "@/utils/nexusmods";
 import { css } from "@emotion/react";
-import {
-  faCloudArrowDown,
-  faGripVertical,
-  faQuestionCircle,
-  faThumbsDown,
-  faThumbsUp,
-  faTrash,
-} from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useCallback, useMemo, useState } from "react";
-import { Button, Form, OverlayTrigger, Tooltip } from "react-bootstrap";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { selectModByKey } from "./table/actions";
+import {
+  ActionsCell,
+  DragHandleCell,
+  EnableAllHeaderCell,
+  EnableModCell,
+  EndorsementCell,
+  ModNameCell,
+  RootFolderCell,
+  StatusCell,
+  VersionCell,
+} from "./table/cells";
+import { ModRowData, useMappedMods } from "./useMappedMods";
 
-function getModDisplayName(
-  mod: ManagedMod,
-  modinfo: NexusModsModInfo | undefined,
-  showNexusModsTitle: boolean,
-) {
-  return showNexusModsTitle && modinfo?.name ? modinfo.name : mod.title;
-}
-
-function getModStatus(
-  mod: ManagedMod,
-  state: ModInstallationState | undefined,
+function getDeploymentStatusTranslation(
+  deploymentStatus: ModRowData["deploymentStatus"],
   t: ReturnType<typeof useTranslation>["t"],
 ) {
-  let needsDeployment = false;
-  let status = t("mods.modOrderTab.table.rows.status.enabled");
-  if (mod.enabled && state) {
-    if (mod.options.rootFolder !== state.rootFolder) {
-      needsDeployment = true;
-      status = t("mods.modOrderTab.table.rows.status.redeployPending");
-    }
+  switch (deploymentStatus) {
+    case "enabled":
+      return t("mods.modOrderTab.table.rows.status.enabled");
+    case "redeployPending":
+      return t("mods.modOrderTab.table.rows.status.redeployPending");
+    case "deployPending":
+      return t("mods.modOrderTab.table.rows.status.deployPending");
+    case "removePending":
+      return t("mods.modOrderTab.table.rows.status.removePending");
+    case "disabled":
+      return t("mods.modOrderTab.table.rows.status.disabled");
   }
-  if (mod.enabled && !state) {
-    status = t("mods.modOrderTab.table.rows.status.deployPending");
-    needsDeployment = true;
-  }
-  if (!mod.enabled && state) {
-    status = t("mods.modOrderTab.table.rows.status.removePending");
-    needsDeployment = true;
-  }
-  if (!mod.enabled && !state)
-    status = t("mods.modOrderTab.table.rows.status.disabled");
-  return { status, needsDeployment };
 }
 
-function getEndorsement(
-  modinfo: NexusModsModInfo | undefined,
+function getEndorseStatusTranslation(
+  endorseStatus: NexusModsModInfo["endorseStatus"] | undefined,
   t: ReturnType<typeof useTranslation>["t"],
 ) {
-  switch (modinfo?.endorseStatus) {
+  switch (endorseStatus) {
     case "Endorsed":
-      return {
-        text: t("mods.modOrderTab.table.rows.endorsed"),
-        icon: faThumbsUp,
-      };
+      return t("mods.modOrderTab.table.rows.endorsed");
     case "Abstained":
-      return {
-        text: t("mods.modOrderTab.table.rows.abstained"),
-        icon: faThumbsDown,
-      };
+      return t("mods.modOrderTab.table.rows.abstained");
     case "Undecided":
-      return {
-        text: t("mods.modOrderTab.table.rows.undecided"),
-        icon: faQuestionCircle,
-      };
+      return t("mods.modOrderTab.table.rows.undecided");
     default:
-      return { text: "-/-", icon: undefined };
+      return "—";
   }
 }
 
 /** Sort rank for the endorsement column: Endorsed first, unendorsed last. */
-function getEndorsementRank(modinfo: NexusModsModInfo | undefined): number {
-  switch (modinfo?.endorseStatus) {
+function getEndorsementRank(
+  endorseStatus: NexusModsModInfo["endorseStatus"] | undefined,
+): number {
+  switch (endorseStatus) {
     case "Endorsed":
       return 0;
     case "Abstained":
@@ -105,240 +75,17 @@ function getEndorsementRank(modinfo: NexusModsModInfo | undefined): number {
   }
 }
 
-function DragHandleCell() {
-  return (
-    <FontAwesomeIcon
-      icon={faGripVertical}
-      className="drag-handle"
-      css={css`
-        padding: 5px 10px 2px;
-        &:hover {
-          cursor: grab;
-        }
-      `}
-    />
-  );
-}
-
-function EnableAllHeaderCell(props: {
-  enabledModCount: number;
-  filteredMods: ManagedMod[];
-  onEnableMod: (key: string) => void;
-  onDisableAllMods: () => void;
-}) {
-  return (
-    <Form.Check
-      checked={props.enabledModCount > 0}
-      onChange={(ev) => {
-        if (ev.target.checked) {
-          for (const mod of props.filteredMods) {
-            props.onEnableMod(mod.key);
-          }
-        } else {
-          props.onDisableAllMods();
-        }
-      }}
-    />
-  );
-}
-
-function EnableModCell(props: {
-  mod: ManagedMod;
-  onEnableMod: (key: string) => void;
-  onDisableMod: (key: string) => void;
-}) {
-  return (
-    <Form.Check
-      checked={props.mod.enabled}
-      onChange={(ev) => {
-        if (ev.target.checked) {
-          props.onEnableMod(props.mod.key);
-        } else {
-          props.onDisableMod(props.mod.key);
-        }
-      }}
-    />
-  );
-}
-
-function ModNameCell(props: { mod: ManagedMod }) {
-  const { t } = useTranslation();
-  const { modinfos } = useModinfos();
-  const showNexusModsTitle = useSettingsStore(
-    (store) => store.modManager.showNexusModsTitle,
-  );
-  const selectModByKey = useModsStore((store) => store.selectModByKey);
-  const { mod } = props;
-  const modinfo = modinfos.get(mod);
-  return (
-    <div
-      onClick={() => selectModByKey(mod.key)}
-      css={css`
-        display: flex;
-        flex-direction: column;
-        flex-grow: 1;
-        &:hover {
-          text-decoration: underline;
-          cursor: pointer;
-        }
-      `}
-    >
-      <div>
-        <b>{getModDisplayName(mod, modinfo, showNexusModsTitle)}</b>
-      </div>
-      {modinfo?.author && (
-        <div>
-          {t("mods.modOrderTab.table.rows.byAuthor", {
-            author: modinfo.author,
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function VersionCell(props: { mod: ManagedMod }) {
-  const { modinfos, modfiles } = useModinfos();
-  const { mod } = props;
-  const modinfo = modinfos.get(mod);
-  const modfile = modfiles.get(mod);
-  const latestVersion = determineLatestModVersion({ modinfo, modfile });
-  const isOutdated = isModInstallOutdated({ mod, modinfo, modfile });
-  return (
-    <>
-      <div>{mod.version}</div>
-      {latestVersion && isOutdated && (
-        <div
-          css={css`
-            font-size: 0.8em;
-            font-weight: 600;
-            color: var(--bs-danger) !important;
-          `}
-        >
-          ({latestVersion})
-        </div>
-      )}
-    </>
-  );
-}
-
-function StatusCell(props: { mod: ManagedMod }) {
-  const { t } = useTranslation();
-  const { mod } = props;
-  const state = useModsStore((store) =>
-    store.state.find((entry) => entry.key === mod.key),
-  );
-  const { status, needsDeployment } = getModStatus(mod, state, t);
-  return (
-    <span
-      css={{
-        /*
-         * - Needs deployment: Orange, normal
-         * - Enabled: Black, normal
-         * - Disabled: Gray, italic
-         */
-        color: needsDeployment
-          ? "var(--bs-warning) !important"
-          : mod.enabled
-            ? undefined
-            : "gray !important",
-        fontStyle: !needsDeployment && !mod.enabled ? "italic" : undefined,
-      }}
-    >
-      {status}
-    </span>
-  );
-}
-
-function RootFolderCell(props: { mod: ManagedMod }) {
-  return <code>{props.mod.options.rootFolder || "."}</code>;
-}
-
-function EndorsementCell(props: { mod: ManagedMod }) {
-  const { t } = useTranslation();
-  const { modinfos } = useModinfos();
-  const { mod } = props;
-  const state = useModsStore((store) =>
-    store.state.find((entry) => entry.key === mod.key),
-  );
-  const { needsDeployment } = getModStatus(mod, state, t);
-  const { text, icon } = getEndorsement(modinfos.get(mod), t);
-  return (
-    <span
-      css={{
-        /*
-         * - Endorsed: green
-         * - Abstained: red
-         * - Undecided: inherit
-         * - Undefined: gray
-         */
-        color:
-          modinfos.get(mod)?.endorseStatus === "Endorsed"
-            ? "var(--bs-success) !important"
-            : modinfos.get(mod)?.endorseStatus === "Abstained"
-              ? "var(--bs-danger) !important"
-              : modinfos.get(mod)?.endorseStatus === "Undecided"
-                ? "inherit"
-                : "gray !important",
-        fontStyle: !needsDeployment && !mod.enabled ? "italic" : undefined,
-      }}
-    >
-      {icon ? (
-        <OverlayTrigger overlay={<Tooltip>{text}</Tooltip>}>
-          <FontAwesomeIcon icon={icon} aria-label={text} />
-        </OverlayTrigger>
-      ) : (
-        text
-      )}
-    </span>
-  );
-}
-
-function ActionsCell(props: { mod: ManagedMod }) {
-  const { t } = useTranslation();
-  const { modinfos, modfiles } = useModinfos();
-  const { mod } = props;
-  const modinfo = modinfos.get(mod);
-  const modfile = modfiles.get(mod);
-  const isOutdated = isModInstallOutdated({ mod, modinfo, modfile });
-  return (
-    <FlexRow gap="8px" css={css`justify-content: flex-end;`}>
-      {isOutdated && (
-        <Button
-          variant="outline-primary"
-          size="sm"
-          onClick={() => updateMod(mod.key).catch(console.error)}
-        >
-          <FontAwesomeIcon icon={faCloudArrowDown} />
-          &nbsp;{t("mods.modOrderTab.table.rows.updateButton")}
-        </Button>
-      )}
-      <Button
-        variant="outline-danger"
-        size="sm"
-        onClick={() => deleteMod(mod.key).catch(console.error)}
-      >
-        <FontAwesomeIcon icon={faTrash} />
-        &nbsp;{t("mods.modOrderTab.table.rows.deleteButton")}
-      </Button>
-    </FlexRow>
-  );
-}
-
 export default function ModTable() {
   const { t } = useTranslation();
-
+  const tableRef = useRef<DataTableHandle<ModRowData>>(null);
   const mods = useModsStore((store) => store.mods);
-  const modStates = useModsStore((store) => store.state);
-  const setMods = useModsStore((store) => store.setMods);
-  const enableMod = useModsStore((store) => store.enableMod);
-  const disableMod = useModsStore((store) => store.disableMod);
-  const disableAllMods = useModsStore((store) => store.disableAllMods);
+  const { mappedMods, setMappedMods } = useMappedMods();
+  const [filter, setFilter] = useState("");
   const selectedModKey = useModsStore((store) => store.selectedModKey);
-  const selectModByKey = useModsStore((store) => store.selectModByKey);
 
-  const showNexusModsTitle = useSettingsStore(
-    (store) => store.modManager.showNexusModsTitle,
+  const getFilteredRows = useCallback(
+    () => tableRef.current?.getFilteredRows() ?? [],
+    [],
   );
 
   const enabledModCount = useMemo(
@@ -346,28 +93,11 @@ export default function ModTable() {
     [mods],
   );
 
-  const { modinfos, modfiles } = useModinfos();
-  const modStateByKey = useMemo(
-    () => new Map(modStates.map((state) => [state.key, state])),
-    [modStates],
-  );
-
-  const [filter, setFilter] = useState("");
-  const filteredMods = useMemo(
-    () =>
-      mods.filter((mod) =>
-        getModDisplayName(mod, modinfos.get(mod), showNexusModsTitle)
-          .toLocaleLowerCase()
-          .includes(filter.toLocaleLowerCase()),
-      ),
-    [mods, filter, modinfos, showNexusModsTitle],
-  );
-
   const handleDeleteMod = useCallback((modKey: string) => {
     deleteMod(modKey).catch(console.error);
   }, []);
 
-  const columns = useMemo<TableColumn<ManagedMod, unknown>[]>(
+  const columns = useMemo<TableColumn<ModRowData, unknown>[]>(
     () => [
       {
         name: "dragHandle",
@@ -376,8 +106,8 @@ export default function ModTable() {
         align: "center",
         grow: 0,
         css: css`
-          padding: 0 !important;
-        `,
+            padding: 0 !important;
+          `,
         cell: DragHandleCell,
       },
       {
@@ -388,24 +118,15 @@ export default function ModTable() {
         header: (
           <EnableAllHeaderCell
             enabledModCount={enabledModCount}
-            filteredMods={filteredMods}
-            onEnableMod={enableMod}
-            onDisableAllMods={disableAllMods}
+            getFilteredRows={getFilteredRows}
           />
         ),
-        cell: ({ row: mod }) => (
-          <EnableModCell
-            mod={mod}
-            onEnableMod={enableMod}
-            onDisableMod={disableMod}
-          />
-        ),
+        cell: ({ row: mod }) => <EnableModCell mod={mod} />,
       },
       {
         name: "modName",
         header: t("mods.modOrderTab.table.header.modName"),
-        selector: (mod) =>
-          getModDisplayName(mod, modinfos.get(mod), showNexusModsTitle),
+        selector: (mod) => mod.displayName,
         filterable: true,
         sortable: true,
         grow: 1,
@@ -415,6 +136,7 @@ export default function ModTable() {
         name: "version",
         header: t("mods.modOrderTab.table.header.version"),
         selector: (mod) => mod.version,
+        sortFn: "alphanumeric",
         sortable: true,
         align: "center",
         cell: ({ row: mod }) => <VersionCell mod={mod} />,
@@ -422,8 +144,7 @@ export default function ModTable() {
       {
         name: "status",
         header: t("mods.modOrderTab.table.header.status"),
-        selector: (mod) =>
-          getModStatus(mod, modStateByKey.get(mod.key), t).status,
+        selector: (mod) => mod.deploymentStatus,
         sortable: true,
         align: "center",
         cell: ({ row: mod }) => <StatusCell mod={mod} />,
@@ -439,8 +160,8 @@ export default function ModTable() {
       {
         name: "endorsement",
         header: t("mods.modOrderTab.table.header.endorsement"),
-        selector: (mod) => getEndorsement(modinfos.get(mod), t).text,
-        sortValue: (mod) => getEndorsementRank(modinfos.get(mod)),
+        selector: (mod) => mod.endorseStatus,
+        sortValue: (mod) => getEndorsementRank(mod.endorseStatus),
         sortable: true,
         align: "center",
         cell: ({ row: mod }) => <EndorsementCell mod={mod} />,
@@ -453,45 +174,23 @@ export default function ModTable() {
         cell: ({ row: mod }) => <ActionsCell mod={mod} />,
       },
     ],
-    [
-      enabledModCount,
-      filteredMods,
-      enableMod,
-      disableMod,
-      disableAllMods,
-      selectModByKey,
-      modinfos,
-      modfiles,
-      modStateByKey,
-      showNexusModsTitle,
-      handleDeleteMod,
-      t,
-    ],
-  );
-
-  const getRowLabel = useCallback(
-    (mod: ManagedMod) =>
-      getModDisplayName(mod, modinfos.get(mod), showNexusModsTitle),
-    [modinfos, showNexusModsTitle],
+    [enabledModCount, getFilteredRows, t],
   );
 
   const getRowProps = useCallback(
-    (mod: ManagedMod) => {
-      const modinfo = modinfos.get(mod);
-      const state = modStateByKey.get(mod.key);
-      const modName = getModDisplayName(mod, modinfo, showNexusModsTitle);
-      const { status } = getModStatus(mod, state, t);
+    (mod: ModRowData) => {
       const rootFolder = mod.options.rootFolder || ".";
-      const { text: endorsement } = getEndorsement(modinfo, t);
       const description = [
         t("common.mod", { count: 1 }),
-        modName
-          ? modName + t("common.aVersion", { version: mod.version })
+        mod.displayName
+          ? mod.displayName + t("common.aVersion", { version: mod.version })
           : undefined,
-        status,
+        getDeploymentStatusTranslation(mod.deploymentStatus, t),
         t("mods.modOrderTab.table.header.rootFolder") + " " + rootFolder,
-        modinfo?.endorseStatus
-          ? t("mods.modOrderTab.table.header.endorsement") + ": " + endorsement
+        mod?.endorseStatus
+          ? t("mods.modOrderTab.table.header.endorsement") +
+            ": " +
+            getEndorseStatusTranslation(mod.endorseStatus, t)
           : undefined,
       ]
         .filter((x) => !!x)
@@ -506,7 +205,7 @@ export default function ModTable() {
         "aria-label": description,
       };
     },
-    [modinfos, modStateByKey, showNexusModsTitle, selectedModKey, t],
+    [t, selectedModKey],
   );
 
   return (
@@ -517,20 +216,21 @@ export default function ModTable() {
         placeholder={t("mods.modOrderTab.searchForMod")}
       />
       <DataTable
+        ref={tableRef}
         columns={columns}
-        data={mods}
+        data={mappedMods}
         filter={filter}
         onFilterChange={setFilter}
         dataKey="key"
         rowReordering={{
-          values: mods,
-          setValues: setMods,
+          values: mappedMods,
+          setValues: setMappedMods,
           dragHandle: ".drag-handle",
         }}
         keyboardNavigation
         onRowActivate={(mod) => selectModByKey(mod.key)}
         onRowDelete={(mod) => handleDeleteMod(mod.key)}
-        getRowLabel={getRowLabel}
+        getRowLabel={(mod) => mod.displayName}
         getRowProps={getRowProps}
         theadCss={css`
           & th {
