@@ -1,4 +1,5 @@
 import { ManagedMod } from "@/commands/bindings";
+import Mods from "@/commands/mods";
 import NexusMods from "@/commands/nexusmods";
 import { LoadingModalData } from "@/components/modals/LoadingModal";
 import { modsStoreSync, useModsStore } from "@/stores/mods";
@@ -6,6 +7,7 @@ import {
   nexusmodsStoreModinfoSync,
   useNexusModsStore,
 } from "@/stores/nexusmods";
+import { useProfilesStore } from "@/stores/profiles";
 import { Nullish } from "@/types";
 import {
   NexusModsModFileIds,
@@ -187,7 +189,9 @@ const modFileIdsToKey = (ids: NexusModsModFileIds) =>
  * Collects all used/referenced mod and file IDs from installed mods and downloaded files
  * and removes all metadata that is not used/referenced to reduce file size of `nexusmods/mods.json`.
  */
-export function cleanupUnusedMetadata() {
+export async function cleanupUnusedMetadata() {
+  console.log("[cleanupUnusedMetadata] Cleaning up now...");
+
   const usedModIds = new Set<string>();
   const usedFileIds = new Set<string>();
 
@@ -207,6 +211,33 @@ export function cleanupUnusedMetadata() {
           fileId,
         }),
       );
+  }
+
+  // Look through all installed mods for the remaining profiles,
+  // loading them concurrently:
+  const currentProfileKey = useProfilesStore.getState().selected;
+  const remainingProfiles = useProfilesStore
+    .getState()
+    .profiles.filter((profile) => profile.key !== currentProfileKey);
+  const remainingMods = await Promise.all(
+    remainingProfiles.map((profile) => Mods.metadata.load(profile.modsPath)),
+  );
+  for (const mods of remainingMods) {
+    if (!mods) continue;
+    for (const mod of mods.mods) {
+      const ids = parseNexusModsUrl(mod.url);
+      if (!ids) continue;
+      const fileId = mod.nexusFileId;
+
+      usedModIds.add(modIdsToKey(ids));
+      if (fileId != null)
+        usedFileIds.add(
+          modFileIdsToKey({
+            ...ids,
+            fileId,
+          }),
+        );
+    }
   }
 
   // Look through all finished downloads (assuming the state is up-to-date)
@@ -275,7 +306,7 @@ const maybeCleanup = () => {
   if (!modsStoreSync.getLoadState().hasLoaded) return;
   if (!nexusmodsStoreModinfoSync.getLoadState().hasLoaded) return;
   cleanedUp = true;
-  cleanupUnusedMetadata();
+  cleanupUnusedMetadata().catch(console.error);
 };
 modsStoreSync.onLoadResolved(maybeCleanup);
 nexusmodsStoreModinfoSync.onLoadResolved(maybeCleanup);

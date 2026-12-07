@@ -9,6 +9,7 @@ import type { OngoingDownload } from "@/services/downloads";
 import { cleanupUnusedMetadata } from "@/services/nexusmods";
 import { useModsStore } from "@/stores/mods";
 import { useNexusModsStore } from "@/stores/nexusmods";
+import { useProfilesStore } from "@/stores/profiles";
 import { ModFilesMap, ModInfoMap } from "@/utils/nexusmods";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -128,6 +129,7 @@ function setStores({
     modinfos: new ModInfoMap(modinfos),
     modfiles: new ModFilesMap(modfiles),
   });
+  useProfilesStore.setState({ profiles: [] });
 }
 
 function remainingModinfos(): NexusModsModInfo[] {
@@ -146,45 +148,45 @@ describe("cleanupUnusedMetadata", () => {
     setStores({});
   });
 
-  it("removes all metadata when nothing is referenced", () => {
+  it("removes all metadata when nothing is referenced", async () => {
     setStores({
       modinfos: [createModinfo(546), createModinfo(999)],
       modfiles: [createModfile(546, 100), createModfile(999, 200)],
     });
 
-    cleanupUnusedMetadata();
+    await cleanupUnusedMetadata();
 
     expect(remainingModinfos()).toEqual([]);
     expect(remainingModfiles()).toEqual([]);
   });
 
-  it("keeps metadata referenced by an installed mod with a nexus file id", () => {
+  it("keeps metadata referenced by an installed mod with a nexus file id", async () => {
     setStores({
       mods: [createMod({ nexusFileId: 100 })],
       modinfos: [createModinfo(546), createModinfo(999)],
       modfiles: [createModfile(546, 100), createModfile(546, 101)],
     });
 
-    cleanupUnusedMetadata();
+    await cleanupUnusedMetadata();
 
     expect(remainingModinfos().map((i) => i.gameScopedId)).toEqual([546]);
     expect(remainingModfiles().map((f) => f.fileId)).toEqual([100]);
   });
 
-  it("keeps modinfo but removes modfiles for an installed mod without a nexus file id", () => {
+  it("keeps modinfo but removes modfiles for an installed mod without a nexus file id", async () => {
     setStores({
       mods: [createMod({ nexusFileId: null })],
       modinfos: [createModinfo(546)],
       modfiles: [createModfile(546, 100)],
     });
 
-    cleanupUnusedMetadata();
+    await cleanupUnusedMetadata();
 
     expect(remainingModinfos().map((i) => i.gameScopedId)).toEqual([546]);
     expect(remainingModfiles()).toEqual([]);
   });
 
-  it("keeps metadata referenced only by a finished download", () => {
+  it("keeps metadata referenced only by a finished download", async () => {
     mocks.getDownloads.mockReturnValue([
       createDownload("dl-1", nexusSource(777, 300)),
     ]);
@@ -193,13 +195,13 @@ describe("cleanupUnusedMetadata", () => {
       modfiles: [createModfile(777, 300), createModfile(999, 400)],
     });
 
-    cleanupUnusedMetadata();
+    await cleanupUnusedMetadata();
 
     expect(remainingModinfos().map((i) => i.gameScopedId)).toEqual([777]);
     expect(remainingModfiles().map((f) => f.fileId)).toEqual([300]);
   });
 
-  it("keeps metadata referenced only by an ongoing download", () => {
+  it("keeps metadata referenced only by an ongoing download", async () => {
     mocks.getOngoingDownloads.mockReturnValue([
       createOngoingDownload("dl-2", nexusSource(888, 500)),
     ]);
@@ -208,13 +210,13 @@ describe("cleanupUnusedMetadata", () => {
       modfiles: [createModfile(888, 500), createModfile(999, 600)],
     });
 
-    cleanupUnusedMetadata();
+    await cleanupUnusedMetadata();
 
     expect(remainingModinfos().map((i) => i.gameScopedId)).toEqual([888]);
     expect(remainingModfiles().map((f) => f.fileId)).toEqual([500]);
   });
 
-  it("ignores mods with unparseable URLs and downloads without a nexus source", () => {
+  it("ignores mods with unparseable URLs and downloads without a nexus source", async () => {
     mocks.getDownloads.mockReturnValue([
       createDownload("dl-1", null),
       createDownload("dl-2"),
@@ -228,13 +230,13 @@ describe("cleanupUnusedMetadata", () => {
       modfiles: [createModfile(546, 100)],
     });
 
-    cleanupUnusedMetadata();
+    await cleanupUnusedMetadata();
 
     expect(remainingModinfos()).toEqual([]);
     expect(remainingModfiles()).toEqual([]);
   });
 
-  it("combines references from mods and both download lists", () => {
+  it("combines references from mods and both download lists", async () => {
     mocks.getDownloads.mockReturnValue([
       createDownload("dl-1", nexusSource(777, 300)),
     ]);
@@ -257,7 +259,7 @@ describe("cleanupUnusedMetadata", () => {
       ],
     });
 
-    cleanupUnusedMetadata();
+    await cleanupUnusedMetadata();
 
     expect(remainingModinfos().map((i) => i.gameScopedId)).toEqual([
       546, 777, 888,
