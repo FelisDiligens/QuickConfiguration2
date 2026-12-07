@@ -950,6 +950,10 @@
       "toolbar": {
         "removeDeletedFiles": "Remove deleted files"
       },
+      "modals": {
+        "deleteOutdatedTitle": "Delete download entry?",
+        "deleteOutdatedText": "The downloaded file no longer exists. Would you like to delete this download entry?"
+      },
       "toasts": {
         "downloadStarted": "Download started",
         "downloadCompleted": "Download completed",

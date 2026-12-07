@@ -28,6 +28,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { dirname } from "@tauri-apps/api/path";
+import { t } from "i18next";
 import { memo } from "react";
 import { Button, ButtonProps, OverlayTrigger, Tooltip } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
@@ -42,31 +43,44 @@ function getModFileVersion(
   return modfiles.get(source)?.version;
 }
 
-function installDownload(download: Download) {
+async function installDownload(download: Download) {
+  if (!(await commands.isFile(download.filePath))) {
+    if (
+      await confirmModal({
+        title: t("mods.downloadsTab.modals.deleteOutdatedTitle"),
+        children: t("mods.downloadsTab.modals.deleteOutdatedText"),
+      })
+    ) {
+      await Downloads.deleteDownload(download.id, false);
+    }
+    return;
+  }
   const source = download.source?.nexusMods;
   const modfile = source
     ? useNexusModsStore.getState().getModfile(source)
     : undefined;
   const details: Partial<ManagedMod> = {
-    ...(source
-      ? {
-          url: `https://www.nexusmods.com/${source.gameDomain}/mods/${source.gameScopedId}`,
-          nexusFileId: source.fileId,
-        }
-      : {}),
-    ...(modfile?.name ? { title: modfile.name } : {}),
-    ...(modfile?.version ? { version: modfile.version } : {}),
+    url: source
+      ? `https://www.nexusmods.com/${source.gameDomain}/mods/${source.gameScopedId}`
+      : undefined,
+    nexusFileId: source?.fileId,
+    title: modfile?.name,
+    version: modfile?.version,
   };
   const updateModKey = resolveModKeyForDownload(
     download,
     useModsStore.getState().mods,
   );
-  installFromFileWithPath(download.filePath, details, updateModKey)
-    .then((installed) => {
-      if (installed)
-        return Downloads.setDownloadStatus(download.id, "installed");
-    })
-    .catch(console.error);
+  try {
+    const installed = await installFromFileWithPath(
+      download.filePath,
+      details,
+      updateModKey,
+    );
+    if (installed) return Downloads.setDownloadStatus(download.id, "installed");
+  } catch (e) {
+    console.error(e);
+  }
 }
 
 async function deleteDownload(

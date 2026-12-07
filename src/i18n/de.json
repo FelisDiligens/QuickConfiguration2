@@ -950,6 +950,10 @@
       "toolbar": {
         "removeDeletedFiles": "Gelöschte Dateien entfernen"
       },
+      "modals": {
+        "deleteOutdatedTitle": "Downloadeintrag entfernen?",
+        "deleteOutdatedText": "Die heruntergeladene Datei existiert nicht mehr. Soll der Downloadeintrag gelöscht werden?"
+      },
       "toasts": {
         "downloadStarted": "Download gestartet",
         "downloadCompleted": "Download abgeschlossen",
