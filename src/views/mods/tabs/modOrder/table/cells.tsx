@@ -39,15 +39,15 @@ export function DragHandleCell() {
 
 export function EnableAllHeaderCell(props: {
   enabledModCount: number;
-  getFilteredRows: () => readonly ManagedMod[];
+  getFilteredRows: () => readonly ModRowData[];
 }) {
   return (
     <Form.Check
       checked={props.enabledModCount > 0}
       onChange={(ev) => {
         if (ev.target.checked) {
-          for (const mod of props.getFilteredRows()) {
-            enableMod(mod.key);
+          for (const row of props.getFilteredRows()) {
+            enableMod(row.mod.key);
           }
         } else {
           disableAllMods();
@@ -57,7 +57,7 @@ export function EnableAllHeaderCell(props: {
   );
 }
 
-export function EnableModCell(props: { mod: ModRowData }) {
+export function EnableModCell(props: { mod: ManagedMod }) {
   return (
     <Form.Check
       checked={props.mod.enabled}
@@ -72,12 +72,11 @@ export function EnableModCell(props: { mod: ModRowData }) {
   );
 }
 
-export function ModNameCell(props: { mod: ModRowData }) {
+export function ModNameCell(props: { row: ModRowData }) {
   const { t } = useTranslation();
-  const { mod } = props;
   return (
     <div
-      onClick={() => selectModByKey(mod.key)}
+      onClick={() => selectModByKey(props.row.mod.key)}
       css={css`
         display: flex;
         flex-direction: column;
@@ -89,12 +88,12 @@ export function ModNameCell(props: { mod: ModRowData }) {
       `}
     >
       <div>
-        <b>{mod.displayName}</b>
+        <b>{props.row.displayName}</b>
       </div>
-      {mod?.author && (
+      {props.row?.author && (
         <div>
           {t("mods.modOrderTab.table.rows.byAuthor", {
-            author: mod.author,
+            author: props.row.author,
           })}
         </div>
       )}
@@ -102,12 +101,12 @@ export function ModNameCell(props: { mod: ModRowData }) {
   );
 }
 
-export function VersionCell(props: { mod: ModRowData }) {
-  const { mod } = props;
+export function VersionCell(props: { row: ModRowData }) {
+  const { row } = props;
   return (
     <>
-      <div>{mod.version}</div>
-      {mod.latestVersion && mod.isOutdated && (
+      <div>{row.mod.version}</div>
+      {row.latestVersion && row.isOutdated && (
         <div
           css={css`
             font-size: 0.8em;
@@ -115,18 +114,18 @@ export function VersionCell(props: { mod: ModRowData }) {
             color: var(--bs-danger) !important;
           `}
         >
-          ({mod.latestVersion})
+          ({row.latestVersion})
         </div>
       )}
     </>
   );
 }
 
-export function StatusCell(props: { mod: ModRowData }) {
+export function StatusCell(props: { row: ModRowData }) {
   const { t } = useTranslation();
-  const { mod } = props;
+  const { row } = props;
   const status = useMemo(() => {
-    switch (mod.deploymentStatus) {
+    switch (row.deploymentStatus) {
       case "enabled":
         return t("mods.modOrderTab.table.rows.status.enabled");
       case "redeployPending":
@@ -138,7 +137,7 @@ export function StatusCell(props: { mod: ModRowData }) {
       case "disabled":
         return t("mods.modOrderTab.table.rows.status.disabled");
     }
-  }, [mod.deploymentStatus, t]);
+  }, [row.deploymentStatus, t]);
   return (
     <span
       css={{
@@ -147,12 +146,13 @@ export function StatusCell(props: { mod: ModRowData }) {
          * - Enabled: Black, normal
          * - Disabled: Gray, italic
          */
-        color: mod.needsDeployment
+        color: row.needsDeployment
           ? "var(--bs-warning) !important"
-          : mod.enabled
+          : row.mod.enabled
             ? undefined
             : "gray !important",
-        fontStyle: !mod.needsDeployment && !mod.enabled ? "italic" : undefined,
+        fontStyle:
+          !row.needsDeployment && !row.mod.enabled ? "italic" : undefined,
       }}
     >
       {status}
@@ -160,13 +160,13 @@ export function StatusCell(props: { mod: ModRowData }) {
   );
 }
 
-export function RootFolderCell(props: { mod: ModRowData }) {
+export function RootFolderCell(props: { mod: ManagedMod }) {
   return <code>{props.mod.options.rootFolder || "."}</code>;
 }
 
-export function EndorsementCell(props: { mod: ModRowData }) {
+export function EndorsementCell(props: { row: ModRowData }) {
   const { t } = useTranslation();
-  const { mod } = props;
+  const { row } = props;
   const { text, icon, color } = useMemo(() => {
     /*
      * - Endorsed: green
@@ -174,7 +174,7 @@ export function EndorsementCell(props: { mod: ModRowData }) {
      * - Undecided: inherit
      * - Undefined: gray
      */
-    switch (mod.endorseStatus) {
+    switch (row.endorseStatus) {
       case "Endorsed":
         return {
           text: t("mods.modOrderTab.table.rows.endorsed"),
@@ -196,7 +196,7 @@ export function EndorsementCell(props: { mod: ModRowData }) {
       default:
         return { text: "-/-", icon: undefined, color: "gray !important" };
     }
-  }, [mod, t]);
+  }, [row, t]);
   return (
     <span css={{ color }}>
       {icon ? (
@@ -210,16 +210,16 @@ export function EndorsementCell(props: { mod: ModRowData }) {
   );
 }
 
-export function ActionsCell(props: { mod: ModRowData }) {
+export function ActionsCell(props: { row: ModRowData }) {
   const { t } = useTranslation();
-  const { mod } = props;
+  const { row } = props;
   return (
     <FlexRow gap="8px" css={css`justify-content: flex-end;`}>
-      {mod.isOutdated && (
+      {row.isOutdated && (
         <Button
           variant="outline-primary"
           size="sm"
-          onClick={() => updateMod(mod.key).catch(console.error)}
+          onClick={() => updateMod(row.mod.key).catch(console.error)}
         >
           <FontAwesomeIcon icon={faCloudArrowDown} />
           &nbsp;{t("mods.modOrderTab.table.rows.updateButton")}
@@ -228,7 +228,7 @@ export function ActionsCell(props: { mod: ModRowData }) {
       <Button
         variant="outline-danger"
         size="sm"
-        onClick={() => deleteMod(mod.key).catch(console.error)}
+        onClick={() => deleteMod(row.mod.key).catch(console.error)}
       >
         <FontAwesomeIcon icon={faTrash} />
         &nbsp;{t("mods.modOrderTab.table.rows.deleteButton")}

@@ -1,5 +1,10 @@
-import { DataTable, type TableColumn } from "@/components/common";
+import {
+  DataTable,
+  type DataTableHandle,
+  type TableColumn,
+} from "@/components/common";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { createRef } from "react";
 import { vi } from "vitest";
 
 vi.mock("react-i18next", () => ({
@@ -24,7 +29,7 @@ const columns: TableColumn<Row, unknown>[] = [
     selector: (row) => row.name,
     filterable: true,
     sortable: true,
-    grow: 1,
+    grow: true,
   },
   { name: "size", selector: (row) => row.size, align: "center" },
 ];
@@ -244,6 +249,194 @@ describe("<DataTable />", () => {
       const rows = getBodyRows(container);
       fireEvent.keyDown(rows[0], { key: "ArrowDown", altKey: true });
       expect(setValues).not.toHaveBeenCalled();
+    });
+
+    it("lets nested controls handle Enter/Space/Delete themselves", () => {
+      const onRowActivate = vi.fn();
+      const onRowDelete = vi.fn();
+      const { container } = render(
+        <DataTable
+          columns={[
+            { name: "name", selector: (row) => row.name },
+            {
+              name: "actions",
+              selector: () => "",
+              cell: () => (
+                <>
+                  <button type="button">DELETE</button>
+                  <input type="checkbox" />
+                </>
+              ),
+            },
+          ]}
+          data={data}
+          dataKey="id"
+          keyboardNavigation
+          onRowActivate={onRowActivate}
+          onRowDelete={onRowDelete}
+        />,
+      );
+      const button = screen.getAllByRole("button", { name: "DELETE" })[0];
+      const checkbox = container.querySelectorAll<HTMLInputElement>(
+        "input[type=checkbox]",
+      )[0];
+
+      // fireEvent returns false when the event's default was prevented:
+      expect(fireEvent.keyDown(button, { key: "Enter" })).toBe(true);
+      expect(fireEvent.keyDown(button, { key: " " })).toBe(true);
+      expect(fireEvent.keyDown(checkbox, { key: " " })).toBe(true);
+      expect(fireEvent.keyDown(checkbox, { key: "Delete" })).toBe(true);
+      expect(fireEvent.keyDown(checkbox, { key: "Backspace" })).toBe(true);
+      expect(onRowActivate).not.toHaveBeenCalled();
+      expect(onRowDelete).not.toHaveBeenCalled();
+
+      // The row itself and non-interactive descendants (e.g. a plain <td>)
+      // are still shortcut targets:
+      const cell = getBodyRows(container)[0].querySelector("td");
+      expect(cell).not.toBeNull();
+      fireEvent.keyDown(cell as HTMLElement, { key: "Enter" });
+      expect(onRowActivate).toHaveBeenCalledWith(data[0]);
+      fireEvent.keyDown(cell as HTMLElement, { key: "Delete" });
+      expect(onRowDelete).toHaveBeenCalledWith(data[0]);
+    });
+
+    it("moves focus to the next row with Tab and back to the row with Shift+Tab", () => {
+      const { container } = render(
+        <DataTable
+          columns={[
+            { name: "name", selector: (row) => row.name },
+            {
+              name: "actions",
+              selector: () => "",
+              cell: () => <button type="button">ACT</button>,
+            },
+          ]}
+          data={data}
+          dataKey="id"
+          keyboardNavigation
+        />,
+      );
+      const rows = getBodyRows(container);
+      const button0 = within(rows[0]).getByRole("button", { name: "ACT" });
+      button0.focus();
+      // Tab from the last focusable of a row moves to the next row:
+      fireEvent.keyDown(button0, { key: "Tab" });
+      expect(document.activeElement).toBe(rows[1]);
+      // Shift+Tab from the first focusable of a row moves back to the row:
+      const button1 = within(rows[1]).getByRole("button", { name: "ACT" });
+      button1.focus();
+      fireEvent.keyDown(button1, { key: "Tab", shiftKey: true });
+      expect(document.activeElement).toBe(rows[1]);
+    });
+  });
+
+  it("exposes the currently filtered rows via the ref handle", () => {
+    const ref = createRef<DataTableHandle<Row>>();
+    const { rerender } = render(
+      <DataTable ref={ref} columns={columns} data={data} dataKey="id" />,
+    );
+    expect(ref.current?.getFilteredRows()).toEqual(data);
+
+    rerender(
+      <DataTable
+        ref={ref}
+        columns={columns}
+        data={data}
+        dataKey="id"
+        filter="alp"
+      />,
+    );
+    expect(ref.current?.getFilteredRows()).toEqual([data[0]]);
+  });
+
+  describe("row memoization", () => {
+    const manyData: Row[] = Array.from({ length: 50 }, (_, i) => ({
+      id: `r${i}`,
+      name: `Alpha ${i}`,
+      size: i,
+    }));
+
+    function countingColumns(renderCounts: Map<string, number>) {
+      return [
+        {
+          name: "name",
+          selector: (row: Row) => row.name,
+          filterable: true,
+          cell: ({ row }: { row: Row; value: unknown; rowIndex: number }) => {
+            renderCounts.set(row.id, (renderCounts.get(row.id) ?? 0) + 1);
+            return <span>{row.name}</span>;
+          },
+        },
+      ] satisfies TableColumn<Row, unknown>[];
+    }
+
+    function totalRenders(renderCounts: Map<string, number>) {
+      return [...renderCounts.values()].reduce((sum, n) => sum + n, 0);
+    }
+
+    it("does not re-render rows on a filter change that keeps them visible", () => {
+      const renderCounts = new Map<string, number>();
+      const cols = countingColumns(renderCounts);
+      const { rerender, container } = render(
+        <DataTable columns={cols} data={manyData} dataKey="id" />,
+      );
+      expect(totalRenders(renderCounts)).toBe(50);
+
+      // Filter matching all rows, then clearing it: surviving rows keep
+      // their identity and must not re-render.
+      rerender(
+        <DataTable columns={cols} data={manyData} dataKey="id" filter="a" />,
+      );
+      expect(getBodyRows(container)).toHaveLength(50);
+      expect(totalRenders(renderCounts)).toBe(50);
+
+      rerender(
+        <DataTable columns={cols} data={manyData} dataKey="id" filter="" />,
+      );
+      expect(getBodyRows(container)).toHaveLength(50);
+      expect(totalRenders(renderCounts)).toBe(50);
+    });
+
+    it("does not re-render rows on an unrelated prop change", () => {
+      const renderCounts = new Map<string, number>();
+      const cols = countingColumns(renderCounts);
+      const { rerender } = render(
+        <DataTable columns={cols} data={manyData} dataKey="id" />,
+      );
+      expect(totalRenders(renderCounts)).toBe(50);
+
+      rerender(
+        <DataTable
+          columns={cols}
+          data={manyData}
+          dataKey="id"
+          tableProps={{ "aria-label": "mods" }}
+        />,
+      );
+      expect(totalRenders(renderCounts)).toBe(50);
+    });
+
+    it("re-renders only the row whose data changed when the data array is rebuilt", () => {
+      const renderCounts = new Map<string, number>();
+      const cols = countingColumns(renderCounts);
+      const { rerender } = render(
+        <DataTable columns={cols} data={manyData} dataKey="id" />,
+      );
+      expect(totalRenders(renderCounts)).toBe(50);
+
+      // New array identity, same item objects: no row re-renders.
+      rerender(<DataTable columns={cols} data={[...manyData]} dataKey="id" />);
+      expect(totalRenders(renderCounts)).toBe(50);
+
+      // One changed item: only that row re-renders.
+      const changed = manyData.map((row) =>
+        row.id === "r1" ? { ...row, name: "Changed" } : row,
+      );
+      rerender(<DataTable columns={cols} data={changed} dataKey="id" />);
+      expect(totalRenders(renderCounts)).toBe(51);
+      expect(renderCounts.get("r1")).toBe(2);
+      expect(renderCounts.get("r0")).toBe(1);
+      expect(renderCounts.get("r2")).toBe(1);
     });
   });
 

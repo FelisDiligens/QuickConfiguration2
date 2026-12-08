@@ -31,7 +31,6 @@ export default function ResourceTable(props: {
         header: "",
         selector: () => "",
         align: "center",
-        grow: 0,
         cell: DragHandleCell,
       },
       {
@@ -40,7 +39,7 @@ export default function ResourceTable(props: {
         selector: (resource) => resource.name,
         filterable: true,
         sortable: true,
-        grow: 1,
+        grow: true,
         cell: ({ row: resource }) => <ArchiveNameCell resource={resource} />,
       },
       {

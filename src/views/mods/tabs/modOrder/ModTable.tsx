@@ -1,11 +1,11 @@
 import { NexusModsModInfo } from "@/commands/bindings";
 import {
   DataTable,
+  DataTableHandle,
   DataTableSearchBar,
   FlexCol,
   type TableColumn,
 } from "@/components/common";
-import { DataTableHandle } from "@/components/common/DataTable";
 import { deleteMod } from "@/services/mods";
 import { useModsStore } from "@/stores/mods";
 import { css } from "@emotion/react";
@@ -104,7 +104,6 @@ export default function ModTable() {
         header: "",
         selector: () => "",
         align: "center",
-        grow: 0,
         css: css`
             padding: 0 !important;
           `,
@@ -112,16 +111,15 @@ export default function ModTable() {
       },
       {
         name: "enabled",
-        selector: (mod) => mod.enabled,
+        selector: (row) => row.mod.enabled,
         align: "center",
-        grow: 0,
         header: (
           <EnableAllHeaderCell
             enabledModCount={enabledModCount}
             getFilteredRows={getFilteredRows}
           />
         ),
-        cell: ({ row: mod }) => <EnableModCell mod={mod} />,
+        cell: ({ row }) => <EnableModCell mod={row.mod} />,
       },
       {
         name: "modName",
@@ -129,17 +127,17 @@ export default function ModTable() {
         selector: (mod) => mod.displayName,
         filterable: true,
         sortable: true,
-        grow: 1,
-        cell: ({ row: mod }) => <ModNameCell mod={mod} />,
+        grow: true,
+        cell: ({ row }) => <ModNameCell row={row} />,
       },
       {
         name: "version",
         header: t("mods.modOrderTab.table.header.version"),
-        selector: (mod) => mod.version,
+        selector: (row) => row.mod.version,
         sortFn: "alphanumeric",
         sortable: true,
         align: "center",
-        cell: ({ row: mod }) => <VersionCell mod={mod} />,
+        cell: ({ row }) => <VersionCell row={row} />,
       },
       {
         name: "status",
@@ -147,55 +145,55 @@ export default function ModTable() {
         selector: (mod) => mod.deploymentStatus,
         sortable: true,
         align: "center",
-        cell: ({ row: mod }) => <StatusCell mod={mod} />,
+        cell: ({ row }) => <StatusCell row={row} />,
       },
       {
         name: "rootFolder",
         header: t("mods.modOrderTab.table.header.rootFolder"),
-        selector: (mod) => mod.options.rootFolder || ".",
+        selector: (row) => row.mod.options.rootFolder || ".",
         sortable: true,
         align: "center",
-        cell: ({ row: mod }) => <RootFolderCell mod={mod} />,
+        cell: ({ row }) => <RootFolderCell mod={row.mod} />,
       },
       {
         name: "endorsement",
         header: t("mods.modOrderTab.table.header.endorsement"),
-        selector: (mod) => mod.endorseStatus,
-        sortValue: (mod) => getEndorsementRank(mod.endorseStatus),
+        selector: (row) => row.endorseStatus,
+        sortValue: (row) => getEndorsementRank(row.endorseStatus),
         sortable: true,
         align: "center",
-        cell: ({ row: mod }) => <EndorsementCell mod={mod} />,
+        cell: ({ row }) => <EndorsementCell row={row} />,
       },
       {
         name: "actions",
         header: t("mods.modOrderTab.table.header.actions"),
         selector: () => "",
         align: "center",
-        cell: ({ row: mod }) => <ActionsCell mod={mod} />,
+        cell: ({ row }) => <ActionsCell row={row} />,
       },
     ],
     [enabledModCount, getFilteredRows, t],
   );
 
   const getRowProps = useCallback(
-    (mod: ModRowData) => {
-      const rootFolder = mod.options.rootFolder || ".";
+    (row: ModRowData) => {
+      const rootFolder = row.mod.options.rootFolder || ".";
       const description = [
         t("common.mod", { count: 1 }),
-        mod.displayName
-          ? mod.displayName + t("common.aVersion", { version: mod.version })
+        row.displayName
+          ? row.displayName + t("common.aVersion", { version: row.mod.version })
           : undefined,
-        getDeploymentStatusTranslation(mod.deploymentStatus, t),
+        getDeploymentStatusTranslation(row.deploymentStatus, t),
         t("mods.modOrderTab.table.header.rootFolder") + " " + rootFolder,
-        mod?.endorseStatus
+        row?.endorseStatus
           ? t("mods.modOrderTab.table.header.endorsement") +
             ": " +
-            getEndorseStatusTranslation(mod.endorseStatus, t)
+            getEndorseStatusTranslation(row.endorseStatus, t)
           : undefined,
       ]
         .filter((x) => !!x)
         .join(", ");
-      const selected = selectedModKey === mod.key;
+      const selected = selectedModKey === row.mod.key;
       return {
         className: [selected ? "selected" : undefined, "allow-drag"]
           .filter((x) => !!x)
@@ -228,9 +226,9 @@ export default function ModTable() {
           dragHandle: ".drag-handle",
         }}
         keyboardNavigation
-        onRowActivate={(mod) => selectModByKey(mod.key)}
-        onRowDelete={(mod) => handleDeleteMod(mod.key)}
-        getRowLabel={(mod) => mod.displayName}
+        onRowActivate={(row) => selectModByKey(row.mod.key)}
+        onRowDelete={(row) => handleDeleteMod(row.mod.key)}
+        getRowLabel={(row) => row.displayName}
         getRowProps={getRowProps}
         theadCss={css`
           & th {
