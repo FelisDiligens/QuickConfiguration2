@@ -10,7 +10,6 @@ import {
   determineLatestModVersion,
   isModInstallOutdated,
 } from "@/utils/nexusmods";
-import _ from "lodash";
 import { Dispatch, SetStateAction, useCallback, useMemo } from "react";
 
 type DeploymentStatus =
@@ -20,7 +19,8 @@ type DeploymentStatus =
   | "removePending"
   | "disabled";
 
-export interface ModRowData extends ManagedMod {
+export interface ModRowData {
+  mod: ManagedMod;
   displayName: string;
   author?: string;
   latestVersion?: string;
@@ -79,7 +79,7 @@ export function useMappedMods() {
         const isOutdated = isModInstallOutdated({ mod, modinfo, modfile });
         const { deploymentStatus, needsDeployment } = getModStatus(mod, state);
         return {
-          ...mod,
+          mod,
           displayName:
             showNexusModsTitle && modinfo?.name ? modinfo.name : mod.title,
           author: modinfo?.author,
@@ -97,21 +97,7 @@ export function useMappedMods() {
     (value) => {
       const newMappedMods =
         typeof value === "function" ? value(mappedMods) : value;
-      setMods(
-        newMappedMods.map(
-          (mappedMod) =>
-            _.omit(
-              mappedMod,
-              "displayName",
-              "author",
-              "latestVersion",
-              "isOutdated",
-              "needsDeployment",
-              "deploymentStatus",
-              "endorseStatus",
-            ) satisfies ManagedMod,
-        ),
-      );
+      setMods(newMappedMods.map((mappedMod) => mappedMod.mod));
     },
     [mappedMods, setMods],
   );

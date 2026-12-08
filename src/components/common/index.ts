@@ -8,6 +8,7 @@ export { default as ComboRow } from "./ComboRow";
 export {
   default as DataTable,
   DataTableSearchBar,
+  type DataTableHandle,
   type DataTableProps,
   type DataTableRowReordering,
   type DataTableSearchBarProps,

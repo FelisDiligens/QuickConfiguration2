@@ -24,7 +24,6 @@ export default function DownloadsTable() {
         header: "",
         selector: (row) => row.kind,
         align: "center",
-        grow: 0,
         cell: StatusCell,
       },
       {
@@ -33,7 +32,7 @@ export default function DownloadsTable() {
         selector: (row) => row.displayFileName,
         filterable: true,
         sortable: true,
-        grow: 1,
+        grow: true,
       },
       {
         name: "fileVersion",

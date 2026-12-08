@@ -23,10 +23,12 @@ import {
   tableFeatures,
   useTable,
   type ColumnDef,
+  type Row,
   type RowData,
 } from "@tanstack/react-table";
 import _ from "lodash";
 import {
+  memo,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -75,8 +77,8 @@ export interface TableColumn<TRow extends RowData, TItem = unknown> {
   filterable?: boolean;
   /** Align cell content. */
   align?: "left" | "center" | "right";
-  /** Positive values stretch the column (`width: 100%`); set to `0` for content-sized. */
-  grow?: number;
+  /** If true, stretches the column (`width: 100%`). Otherwise content-sized. */
+  grow?: boolean;
   /** Allow cell text to wrap. */
   wrap?: boolean;
 }
@@ -150,6 +152,19 @@ const focusableSelector = [
   "select:not(:disabled)",
   "textarea:not(:disabled)",
   '[tabindex]:not([tabindex="-1"])',
+].join(", ");
+
+/**
+ * Elements that handle their own Enter/Space/Delete keys. Row-level shortcuts
+ * must not hijack those keys when the event originates from such an element.
+ */
+const interactiveSelector = [
+  "a[href]",
+  "button",
+  "input",
+  "select",
+  "textarea",
+  "[contenteditable='true']",
 ].join(", ");
 
 const tableCss = css`
@@ -239,6 +254,100 @@ function columnClasses<TRow extends RowData, TItem>(
     .filter((x) => !!x)
     .join(" ");
 }
+
+interface DataTableRowProps<TRow extends RowData, TItem = unknown> {
+  /** TanStack row to render. Reused by the table while data/columns/state are unchanged. */
+  row: Row<typeof features, TRow>;
+  columnById: ReadonlyMap<string, TableColumn<TRow, TItem>>;
+  /** Whether this row is the active row of the roving tabindex. */
+  active: boolean;
+  keyboardNavigation: boolean;
+  getRowProps?: (row: TRow) => HTMLProps<HTMLTableRowElement>;
+  onRowFocus: (rowId: string) => void;
+  setRowRef: (rowId: string, el: HTMLTableRowElement | null) => void;
+}
+
+function DataTableRowImpl<TRow extends RowData, TItem = unknown>(
+  props: DataTableRowProps<TRow, TItem>,
+) {
+  const {
+    row,
+    columnById,
+    active,
+    keyboardNavigation,
+    getRowProps,
+    onRowFocus,
+    setRowRef,
+  } = props;
+  const {
+    className,
+    onFocus,
+    ref: userRef,
+    ...rowProps
+  } = getRowProps?.(row.original) ?? {};
+  // Stable per row (and per userRef), so React doesn't detach/reattach the
+  // ref on every render:
+  const ref = useCallback(
+    (el: HTMLTableRowElement | null) => {
+      setRowRef(row.id, el);
+      if (typeof userRef === "function") userRef(el);
+      else if (userRef) userRef.current = el;
+    },
+    [setRowRef, row.id, userRef],
+  );
+  return (
+    <tr
+      data-row-id={row.id}
+      {...rowProps}
+      ref={ref}
+      className={className}
+      tabIndex={keyboardNavigation ? (active ? 0 : -1) : undefined}
+      onFocus={(ev) => {
+        if (keyboardNavigation) onRowFocus(row.id);
+        onFocus?.(ev);
+      }}
+    >
+      {row.getAllCells().map((cell) => {
+        const column = columnById.get(cell.column.id);
+        const value = cell.getValue() as TItem;
+        const cellClassName = [
+          columnClasses(column),
+          typeof column?.className === "string"
+            ? column.className
+            : column?.className?.(value),
+        ]
+          .filter((x) => !!x)
+          .join(" ");
+        return (
+          <td key={cell.id} className={cellClassName} css={column?.css}>
+            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+          </td>
+        );
+      })}
+    </tr>
+  );
+}
+
+/**
+ * A single `<tr>`. Memoized so that a re-render of the parent table (filter
+ * keystroke, focus change, ...) skips rows whose inputs are unchanged:
+ * TanStack reuses row objects while `data`/`columns`/state are unchanged,
+ * and the comparator additionally keys on `row.original`, so rows also
+ * survive a rebuilt `data` array around unchanged items.
+ * The cast restores the generic signature that `memo()`'s types erase.
+ */
+const DataTableRow = memo(
+  DataTableRowImpl,
+  (prev, next) =>
+    prev.row.id === next.row.id &&
+    prev.row.original === next.row.original &&
+    prev.columnById === next.columnById &&
+    prev.active === next.active &&
+    prev.keyboardNavigation === next.keyboardNavigation &&
+    prev.getRowProps === next.getRowProps &&
+    prev.onRowFocus === next.onRowFocus &&
+    prev.setRowRef === next.setRowRef,
+) as typeof DataTableRowImpl;
 
 export default function DataTable<TRow extends RowData, TItem = unknown>(
   props: DataTableProps<TRow, TItem>,
@@ -357,9 +466,26 @@ export default function DataTable<TRow extends RowData, TItem = unknown>(
       ? focusedRowId
       : rows.at(0)?.id;
 
+  // Bumped on every focusRow call so the focus effect below runs even when
+  // the target row is already the focused one (e.g. Shift+Tab back to the row):
+  const [focusNonce, setFocusNonce] = useState(0);
+
   const focusRow = useCallback((rowId: string) => {
     setFocusedRowId(rowId);
     pendingFocusRef.current = rowId;
+    setFocusNonce((nonce) => nonce + 1);
+  }, []);
+
+  const setRowRef = useCallback(
+    (rowId: string, el: HTMLTableRowElement | null) => {
+      if (el) rowRefs.current.set(rowId, el);
+      else rowRefs.current.delete(rowId);
+    },
+    [],
+  );
+
+  const handleRowFocus = useCallback((rowId: string) => {
+    setFocusedRowId(rowId);
   }, []);
 
   useEffect(() => {
@@ -367,7 +493,7 @@ export default function DataTable<TRow extends RowData, TItem = unknown>(
     if (!rowId) return;
     pendingFocusRef.current = undefined;
     rowRefs.current.get(rowId)?.focus({ preventScroll: true });
-  }, [rows, activeRowId]);
+  }, [rows, activeRowId, focusNonce]);
 
   const [announcement, setAnnouncement] = useState("");
 
@@ -421,7 +547,7 @@ export default function DataTable<TRow extends RowData, TItem = unknown>(
     const tr = ev.target.closest("tr[data-row-id]");
     const rowId = tr?.getAttribute("data-row-id");
     const index = rows.findIndex((row) => row.id === rowId);
-    if (!rowId || index < 0) return;
+    if (!tr || !rowId || index < 0) return;
     const row = rows[index];
 
     if (ev.key === "ArrowUp" || ev.key === "ArrowDown") {
@@ -447,6 +573,18 @@ export default function DataTable<TRow extends RowData, TItem = unknown>(
       return;
     }
 
+    // Tab traversal works from the row's focusable elements, so it is
+    // handled before the interactive-control guard below.
+    if (ev.key === "Tab") {
+      handleTabKey(ev, tr, index);
+      return;
+    }
+
+    // Interactive controls inside the row (buttons, checkboxes, links, ...)
+    // handle Enter/Space/Delete themselves — only the row element or a
+    // non-interactive descendant (e.g. a plain <td>) is a shortcut target.
+    if (ev.target !== tr && ev.target.closest(interactiveSelector)) return;
+
     if (ev.key === "Enter" || ev.key === " ") {
       ev.preventDefault();
       props.onRowActivate?.(row.original);
@@ -458,8 +596,6 @@ export default function DataTable<TRow extends RowData, TItem = unknown>(
       props.onRowDelete?.(row.original);
       return;
     }
-
-    if (ev.key === "Tab" && tr) handleTabKey(ev, tr, index);
   };
 
   const { onKeyDown: tbodyOnKeyDown, ...tbodyProps } = props.tbodyProps ?? {};
@@ -538,60 +674,18 @@ export default function DataTable<TRow extends RowData, TItem = unknown>(
           }}
           {...tbodyProps}
         >
-          {rows.map((row) => {
-            const {
-              className,
-              onFocus,
-              ref: userRef,
-              ...rowProps
-            } = props.getRowProps?.(row.original) ?? {};
-            return (
-              <tr
-                key={row.id}
-                data-row-id={row.id}
-                {...rowProps}
-                ref={(el) => {
-                  if (el) rowRefs.current.set(row.id, el);
-                  else rowRefs.current.delete(row.id);
-                  if (typeof userRef === "function") userRef(el);
-                  else if (userRef) userRef.current = el;
-                }}
-                className={className}
-                tabIndex={
-                  keyboardNav ? (row.id === activeRowId ? 0 : -1) : undefined
-                }
-                onFocus={(ev) => {
-                  if (keyboardNav) setFocusedRowId(row.id);
-                  onFocus?.(ev);
-                }}
-              >
-                {row.getAllCells().map((cell) => {
-                  const column = columnById.get(cell.column.id);
-                  const value = cell.getValue() as TItem;
-                  const cellClassName = [
-                    columnClasses(column),
-                    typeof column?.className === "string"
-                      ? column.className
-                      : column?.className?.(value),
-                  ]
-                    .filter((x) => !!x)
-                    .join(" ");
-                  return (
-                    <td
-                      key={cell.id}
-                      className={cellClassName}
-                      css={column?.css}
-                    >
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            );
-          })}
+          {rows.map((row) => (
+            <DataTableRow
+              key={row.id}
+              row={row}
+              columnById={columnById}
+              active={row.id === activeRowId}
+              keyboardNavigation={keyboardNav}
+              getRowProps={props.getRowProps}
+              onRowFocus={handleRowFocus}
+              setRowRef={setRowRef}
+            />
+          ))}
         </tbody>
       </Table>
     </>
