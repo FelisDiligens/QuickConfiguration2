@@ -219,7 +219,7 @@ export default function ModTable() {
         data={mappedMods}
         filter={filter}
         onFilterChange={setFilter}
-        dataKey="key"
+        dataKey={(row) => row.mod.key}
         rowReordering={{
           values: mappedMods,
           setValues: setMappedMods,
