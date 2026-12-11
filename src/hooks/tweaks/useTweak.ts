@@ -20,7 +20,8 @@ const needsToReloadAtom = atom(0);
 // Saves the error when saving ini files.
 export const errorAtom = atom<AnyError>(undefined);
 
-const SAVE_DEBOUNCE_MS = 5000;
+const SAVE_DEBOUNCE_MS = 300;
+const SAVE_MAX_WAIT_MS = 1000;
 
 async function executeSave(): Promise<void> {
   const store = getDefaultStore();
@@ -43,13 +44,19 @@ async function executeSave(): Promise<void> {
   }
 }
 
-// The debounced ini save is shared by all useTweak instances, so that changing
-// many tweaks at once results in a single timer and a single iniSave call.
-const debouncedSave = _.debounce((): Promise<void> | undefined => {
-  const result = executeSave();
-  void result.catch(() => undefined);
-  return result;
-}, SAVE_DEBOUNCE_MS);
+// The debounced ini save is shared by all useTweak instances. The leading call saves
+// as soon as a setting changes. The trailing call collects the remaining changes of a
+// burst (e.g. while dragging a slider) into one extra save, and maxWait bounds how long
+// a continuous stream of changes can delay a save.
+const debouncedSave = _.debounce(
+  (): Promise<void> | undefined => {
+    const result = executeSave();
+    void result.catch(() => undefined);
+    return result;
+  },
+  SAVE_DEBOUNCE_MS,
+  { leading: true, trailing: true, maxWait: SAVE_MAX_WAIT_MS },
+);
 
 // Save the ini file before the window closes (subscribed once for all tweaks):
 windowCloseService.subscribe(async () => {
