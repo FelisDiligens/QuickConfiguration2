@@ -14,7 +14,7 @@ use tauri::async_runtime::spawn_blocking;
 use super::errors::{CommandError, CommandResult};
 use crate::features::stores::ini::{IniFile, IniFiles};
 use crate::utils::fs_util;
-use crate::utils::ini::IniAccessors;
+use crate::utils::ini::{IniAccessors, write_preserving_comments};
 use crate::utils::paths::get_resources_path;
 
 #[duplicate_item(
@@ -252,15 +252,11 @@ pub fn _ini_save(
         }
     }
 
-    // Write state to files:
-    main_lock
-        .write_to_file_opt(&main_path, options.clone())
+    write_preserving_comments(&main_path, &main_lock, options.clone())
         .tap_err(|err| log::error!("Couldn't write to {ini_prefix}.ini: {err}"))?;
-    prefs_lock
-        .write_to_file_opt(&prefs_path, options.clone())
+    write_preserving_comments(&prefs_path, &prefs_lock, options.clone())
         .tap_err(|err| log::error!("Couldn't write to {ini_prefix}Prefs.ini: {err}"))?;
-    custom_lock
-        .write_to_file_opt(&custom_path, options.clone())
+    write_preserving_comments(&custom_path, &custom_lock, options.clone())
         .tap_err(|err| log::error!("Couldn't write to {ini_prefix}Custom.ini: {err}"))?;
 
     // Preserve read-only flag if it was set before saving:
