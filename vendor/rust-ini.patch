@@ -1,6 +1,7 @@
-diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--exclude=target' '--exclude=PATCHES.md' a/Cargo.toml b/Cargo.toml
---- a/Cargo.toml	2026-08-26 19:11:00.000000000 +0200
-+++ b/Cargo.toml	2026-12-12 16:52:13.026084810 +0100
+diff --git a/Cargo.toml b/Cargo.toml
+index f4bc494..c653bde 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
 @@ -1,6 +1,9 @@
  [package]
  name = "rust-ini"
@@ -8,13 +9,14 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
 +# Local fork of upstream rust-ini 0.21.3 (https://github.com/zonyitoo/rust-ini)
 +# The delta against the upstream crate is stored in vendor/rust-ini.patch and
 +# documented in PATCHES.md (this directory). Re-apply/verify with scripts/update-vendor.sh.
-+version = "0.21.3-fork.1"
++version = "0.21.3+fork.1"
  authors = ["Y. T. Chung <zonyitoo@gmail.com>"]
  description = "An Ini configuration file parsing library in Rust"
  repository = "https://github.com/zonyitoo/rust-ini"
-diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--exclude=target' '--exclude=PATCHES.md' a/src/lib.rs b/src/lib.rs
---- a/src/lib.rs	2026-08-26 19:11:00.000000000 +0200
-+++ b/src/lib.rs	2026-12-12 16:52:13.118450081 +0100
+diff --git a/src/lib.rs b/src/lib.rs
+index cc0047c..cfe9283 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
 @@ -44,8 +44,7 @@
  
  use std::{
@@ -25,7 +27,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      fmt::{self, Display},
      fs::{File, OpenOptions},
      io::{self, Read, Write},
-@@ -175,7 +174,7 @@
+@@ -175,7 +174,7 @@ fn escape_str_multiline(s: &str, policy: EscapePolicy, multiline_indent: bool) -
          if multiline_indent && c == '\n' {
              escaped.push(c);
              indent = true;
@@ -34,7 +36,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
          }
          // if we know this is not something to escape as per policy, we just
          // write it and continue.
-@@ -254,6 +253,34 @@
+@@ -254,6 +253,34 @@ pub struct ParseOption {
      ///
      /// The leading whitespace in key `  endpoint_url` will be preserved if `enabled_preserve_key_leading_whitespace` is set to `true`.
      pub enabled_preserve_key_leading_whitespace: bool,
@@ -69,7 +71,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
  }
  
  impl Default for ParseOption {
-@@ -263,6 +290,8 @@
+@@ -263,6 +290,8 @@ impl Default for ParseOption {
              enabled_escape: true,
              enabled_indented_multiline_value: false,
              enabled_preserve_key_leading_whitespace: false,
@@ -78,7 +80,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
          }
      }
  }
-@@ -277,7 +306,7 @@
+@@ -277,7 +306,7 @@ pub enum LineSeparator {
      SystemDefault,
  
      /// Uses "\n" as new line separator
@@ -87,7 +89,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
  
      /// Uses "\r\n" as new line separator
      CRLF,
-@@ -302,7 +331,7 @@
+@@ -302,7 +331,7 @@ impl LineSeparator {
      pub fn as_str(self) -> &'static str {
          match self {
              LineSeparator::SystemDefault => DEFAULT_LINE_SEPARATOR,
@@ -96,7 +98,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
              LineSeparator::CRLF => "\r\n",
          }
      }
-@@ -449,10 +478,28 @@
+@@ -449,10 +478,28 @@ impl<'a> SectionSetter<'a> {
      }
  }
  
@@ -126,7 +128,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
  }
  
  impl Properties {
-@@ -463,12 +510,12 @@
+@@ -463,12 +510,12 @@ impl Properties {
  
      /// Get the number of the properties
      pub fn len(&self) -> usize {
@@ -141,7 +143,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      }
  
      /// Get an iterator of the properties
-@@ -487,16 +534,32 @@
+@@ -487,16 +534,32 @@ impl Properties {
  
      /// Return true if property exist
      pub fn contains_key<S: AsRef<str>>(&self, s: S) -> bool {
@@ -176,7 +178,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      }
  
      /// Append key with (key, value) pair
-@@ -505,31 +568,64 @@
+@@ -505,31 +568,64 @@ impl Properties {
          K: Into<String>,
          V: Into<String>,
      {
@@ -247,7 +249,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      }
  }
  
-@@ -546,52 +642,64 @@
+@@ -546,52 +642,64 @@ impl<S: AsRef<str>> Index<S> for Properties {
  }
  
  pub struct PropertyIter<'a> {
@@ -321,7 +323,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
  }
  
  impl Iterator for PropertiesIntoIter {
-@@ -599,18 +707,22 @@
+@@ -599,18 +707,22 @@ impl Iterator for PropertiesIntoIter {
  
      #[cfg_attr(not(feature = "case-insensitive"), allow(clippy::useless_conversion))]
      fn next(&mut self) -> Option<Self::Item> {
@@ -347,7 +349,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      }
  }
  
-@@ -689,7 +801,12 @@
+@@ -689,7 +801,12 @@ impl<'a> SectionEntry<'a> {
      /// Ensures a value is in the entry by inserting the default if empty, and returns a mutable reference to the value in the entry.
      pub fn or_insert(self, properties: Properties) -> &'a mut Properties {
          match self {
@@ -361,7 +363,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
              SectionEntry::Vacant(e) => e.insert(properties),
          }
      }
-@@ -697,7 +814,12 @@
+@@ -697,7 +814,12 @@ impl<'a> SectionEntry<'a> {
      /// Ensures a value is in the entry by inserting the result of the default function if empty, and returns a mutable reference to the value in the entry.
      pub fn or_insert_with<F: FnOnce() -> Properties>(self, default: F) -> &'a mut Properties {
          match self {
@@ -375,7 +377,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
              SectionEntry::Vacant(e) => e.insert(default()),
          }
      }
-@@ -716,6 +838,8 @@
+@@ -716,6 +838,8 @@ impl<'a> From<Entry<'a, SectionKey, Properties>> for SectionEntry<'a> {
  #[derive(Debug, Clone)]
  pub struct Ini {
      sections: ListOrderedMultimap<SectionKey, Properties>,
@@ -384,7 +386,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
  }
  
  impl Ini {
-@@ -754,7 +878,7 @@
+@@ -754,7 +878,7 @@ impl Ini {
      where
          S: Into<String>,
      {
@@ -393,7 +395,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      }
  
      /// Get a mutable section
-@@ -762,7 +886,7 @@
+@@ -762,7 +886,7 @@ impl Ini {
      where
          S: Into<String>,
      {
@@ -402,7 +404,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      }
  
      /// Get all sections immutable with the same key
-@@ -770,7 +894,7 @@
+@@ -770,7 +894,7 @@ impl Ini {
      where
          S: Into<String>,
      {
@@ -411,7 +413,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      }
  
      /// Get all sections mutable with the same key
-@@ -778,7 +902,9 @@
+@@ -778,7 +902,9 @@ impl Ini {
      where
          S: Into<String>,
      {
@@ -422,7 +424,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      }
  
      /// Get the entry
-@@ -795,12 +921,16 @@
+@@ -795,12 +921,16 @@ impl Ini {
  
      /// Clear all entries
      pub fn clear(&mut self) {
@@ -441,7 +443,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      }
  
      /// Set key-value to a section
-@@ -856,12 +986,37 @@
+@@ -856,12 +986,37 @@ impl Ini {
      }
  
      /// Delete the first section with key, return the properties if it exists
@@ -480,7 +482,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      }
  
      /// Delete the key from the section, return the value if key exists or None
-@@ -872,14 +1027,14 @@
+@@ -872,14 +1027,14 @@ impl Ini {
          self.section_mut(section).and_then(|prop| prop.remove(key))
      }
  
@@ -498,7 +500,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      }
  }
  
-@@ -889,6 +1044,7 @@
+@@ -889,6 +1044,7 @@ impl Default for Ini {
      fn default() -> Self {
          let mut result = Ini {
              sections: Default::default(),
@@ -506,7 +508,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
          };
  
          result.sections.insert(None, Default::default());
-@@ -982,31 +1138,63 @@
+@@ -982,31 +1138,63 @@ impl Ini {
      /// Write to a writer with options
      pub fn write_to_opt<W: Write>(&self, writer: &mut W, opt: WriteOption) -> io::Result<()> {
          let mut firstline = true;
@@ -582,7 +584,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
          Ok(())
      }
  }
-@@ -1099,17 +1287,23 @@
+@@ -1099,17 +1287,23 @@ impl<'a> Iterator for SectionIter<'a> {
      type Item = (Option<&'a str>, &'a Properties);
  
      fn next(&mut self) -> Option<Self::Item> {
@@ -609,7 +611,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      }
  }
  
-@@ -1122,17 +1316,23 @@
+@@ -1122,17 +1316,23 @@ impl<'a> Iterator for SectionIterMut<'a> {
      type Item = (Option<&'a str>, &'a mut Properties);
  
      fn next(&mut self) -> Option<Self::Item> {
@@ -636,7 +638,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      }
  }
  
-@@ -1149,7 +1349,9 @@
+@@ -1149,7 +1349,9 @@ impl Iterator for SectionIntoIter {
      }
  
      fn size_hint(&self) -> (usize, Option<usize>) {
@@ -647,7 +649,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      }
  }
  
-@@ -1217,6 +1419,10 @@
+@@ -1217,6 +1419,10 @@ struct Parser<'a> {
      line: usize,
      col: usize,
      opt: ParseOption,
@@ -658,7 +660,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
  }
  
  #[derive(Debug)]
-@@ -1275,6 +1481,8 @@
+@@ -1275,6 +1481,8 @@ impl<'a> Parser<'a> {
              col: 0,
              rdr,
              opt,
@@ -667,7 +669,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
          };
  
          // Skip Unicode Byte Order Marker (BOM) if present
-@@ -1329,10 +1537,10 @@
+@@ -1329,10 +1537,10 @@ impl<'a> Parser<'a> {
          }
      }
  
@@ -682,7 +684,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      // fn parse_whitespace(&mut self) {
      //     while let Some(c) = self.ch {
      //         if !c.is_whitespace() && c != '\n' && c != '\t' && c != '\r' {
-@@ -1360,7 +1568,16 @@
+@@ -1360,7 +1568,16 @@ impl<'a> Parser<'a> {
                  }
                  '\n' | '\r' => {
                      // Consume the newline
@@ -699,7 +701,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
                      // Check if the next line starts with spaces/tabs (potential key indentation)
                      if matches!(self.ch, Some(' ') | Some('\t')) {
                          // Don't consume the leading spaces/tabs - they're part of the key
-@@ -1409,44 +1626,78 @@
+@@ -1409,44 +1626,78 @@ impl<'a> Parser<'a> {
                          }
                      }
  
@@ -805,7 +807,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
                      }
                  }
                  ' ' | '\t' => {
-@@ -1465,24 +1716,45 @@
+@@ -1465,24 +1716,45 @@ impl<'a> Parser<'a> {
                      match self.ch {
                          Some('[') => {
                              // This is a section header, parse it as such
@@ -861,7 +863,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
                              self.bump(); // Consume the newline
                              continue;
                          }
-@@ -1491,7 +1763,10 @@
+@@ -1491,7 +1763,10 @@ impl<'a> Parser<'a> {
                              // Without this arm it would fall through to key parsing,
                              // which scans past the comment marker and across the
                              // newline to the next line's `=`, dropping that pair.
@@ -873,7 +875,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
                          }
                          _ => {
                              // This is a key with leading whitespace, parse the rest of it
-@@ -1521,21 +1796,22 @@
+@@ -1521,21 +1796,22 @@ impl<'a> Parser<'a> {
                  }
                  '\n' | '\r' => {
                      // Empty line, just skip it
@@ -908,7 +910,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
              }
  
              // Use specialized whitespace parsing that preserves leading spaces/tabs
-@@ -1543,16 +1819,27 @@
+@@ -1543,16 +1819,27 @@ impl<'a> Parser<'a> {
              self.parse_whitespace_preserve_line_leading();
          }
  
@@ -938,7 +940,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
      }
  
      fn parse_str_until(&mut self, endpoint: &[Option<char>], check_inline_comment: bool) -> Result<String, ParseError> {
-@@ -1569,8 +1856,15 @@
+@@ -1569,8 +1856,15 @@ impl<'a> Parser<'a> {
                      match self.ch {
                          Some('#') | Some(';') => {
                              // [space]#, [space]; starts an inline comment
@@ -955,7 +957,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
                                  result.push(ch);
                                  continue;
                              } else {
-@@ -1588,7 +1882,14 @@
+@@ -1588,7 +1882,14 @@ impl<'a> Parser<'a> {
                  }
                  #[cfg(feature = "inline-comment")]
                  ch if check_inline_comment && in_line_continuation && (ch == '#' || ch == ';') => {
@@ -971,7 +973,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
                      continue;
                  }
                  '\\' => {
-@@ -1683,8 +1984,17 @@
+@@ -1683,8 +1984,17 @@ impl<'a> Parser<'a> {
  
                  // Deal with inline comment
                  #[cfg(feature = "inline-comment")]
@@ -991,7 +993,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
                  }
  
                  Ok(sec)
-@@ -2514,7 +2824,7 @@
+@@ -2514,7 +2824,7 @@ a3 = n3
          let ini = Ini::new();
  
          let opt = WriteOption {
@@ -1000,7 +1002,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
              ..Default::default()
          };
          let mut buf = Vec::new();
-@@ -2540,7 +2850,7 @@
+@@ -2540,7 +2850,7 @@ a3 = n3
              ini.write_to_opt(
                  &mut buf,
                  WriteOption {
@@ -1009,7 +1011,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
                      ..Default::default()
                  },
              )
-@@ -3319,9 +3629,12 @@
+@@ -3319,9 +3629,12 @@ key1=value1
  
          let mut ini = Ini::new();
          ini.set_to(Some("test"), "key".to_string(), multi.to_string());
@@ -1024,7 +1026,7 @@ diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--e
  
          ini.write_to_opt(&mut buf, opt).unwrap();
  
-@@ -3347,11 +3660,39 @@
+@@ -3347,11 +3660,39 @@ key1=value1
  
          let ini = Ini::load_from_str_opt(
              expected,
