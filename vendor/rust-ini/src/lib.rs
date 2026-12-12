@@ -44,8 +44,7 @@
 
 use std::{
     borrow::Cow,
-    char,
-    error,
+    char, error,
     fmt::{self, Display},
     fs::{File, OpenOptions},
     io::{self, Read, Write},
@@ -175,7 +174,7 @@ fn escape_str_multiline(s: &str, policy: EscapePolicy, multiline_indent: bool) -
         if multiline_indent && c == '\n' {
             escaped.push(c);
             indent = true;
-            continue
+            continue;
         }
         // if we know this is not something to escape as per policy, we just
         // write it and continue.
@@ -1329,10 +1328,10 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Consume all whitespace including newlines, tabs, and spaces
-    ///
-    /// This function consumes all types of whitespace characters until it encounters
-    /// a non-whitespace character. Used for general whitespace cleanup between tokens.
+    // /// Consume all whitespace including newlines, tabs, and spaces
+    // ///
+    // /// This function consumes all types of whitespace characters until it encounters
+    // /// a non-whitespace character. Used for general whitespace cleanup between tokens.
     // fn parse_whitespace(&mut self) {
     //     while let Some(c) = self.ch {
     //         if !c.is_whitespace() && c != '\n' && c != '\t' && c != '\r' {
@@ -1411,42 +1410,38 @@ impl<'a> Parser<'a> {
 
                     self.parse_comment();
                 }
-                '[' => match self.parse_section() {
-                    Ok(mut sec) => {
-                        trim_in_place(&mut sec);
-                        cursec = Some(sec);
-                        match result.entry(cursec.clone()) {
-                            SectionEntry::Vacant(v) => {
-                                v.insert(Default::default());
-                            }
-                            SectionEntry::Occupied(mut o) => {
-                                o.append(Default::default());
-                            }
+                '[' => {
+                    let mut sec = self.parse_section()?;
+                    trim_in_place(&mut sec);
+                    cursec = Some(sec);
+                    match result.entry(cursec.clone()) {
+                        SectionEntry::Vacant(v) => {
+                            v.insert(Default::default());
+                        }
+                        SectionEntry::Occupied(mut o) => {
+                            o.append(Default::default());
                         }
                     }
-                    Err(e) => return Err(e),
-                },
+                }
                 '=' | ':' => {
                     if (curkey[..]).is_empty() {
                         return self.error("missing key");
                     }
-                    match self.parse_val() {
-                        Ok(mval) => {
-                            match result.entry(cursec.clone()) {
-                                SectionEntry::Vacant(v) => {
-                                    // cursec must be None (the General Section)
-                                    let mut prop = Properties::new();
-                                    prop.insert(curkey, mval);
-                                    v.insert(prop);
-                                }
-                                SectionEntry::Occupied(mut o) => {
-                                    // Insert into the last (current) section
-                                    o.last_mut().append(curkey, mval);
-                                }
+                    {
+                        let mval = self.parse_val()?;
+                        match result.entry(cursec.clone()) {
+                            SectionEntry::Vacant(v) => {
+                                // cursec must be None (the General Section)
+                                let mut prop = Properties::new();
+                                prop.insert(curkey, mval);
+                                v.insert(prop);
                             }
-                            curkey = "".into();
+                            SectionEntry::Occupied(mut o) => {
+                                // Insert into the last (current) section
+                                o.last_mut().append(curkey, mval);
+                            }
                         }
-                        Err(e) => return Err(e),
+                        curkey = "".into();
                     }
                 }
                 ' ' | '\t' => {
@@ -1465,20 +1460,18 @@ impl<'a> Parser<'a> {
                     match self.ch {
                         Some('[') => {
                             // This is a section header, parse it as such
-                            match self.parse_section() {
-                                Ok(mut sec) => {
-                                    trim_in_place(&mut sec);
-                                    cursec = Some(sec);
-                                    match result.entry(cursec.clone()) {
-                                        SectionEntry::Vacant(v) => {
-                                            v.insert(Default::default());
-                                        }
-                                        SectionEntry::Occupied(mut o) => {
-                                            o.append(Default::default());
-                                        }
+                            {
+                                let mut sec = self.parse_section()?;
+                                trim_in_place(&mut sec);
+                                cursec = Some(sec);
+                                match result.entry(cursec.clone()) {
+                                    SectionEntry::Vacant(v) => {
+                                        v.insert(Default::default());
+                                    }
+                                    SectionEntry::Occupied(mut o) => {
+                                        o.append(Default::default());
                                     }
                                 }
-                                Err(e) => return Err(e),
                             }
                         }
                         Some('\n') | Some('\r') => {
@@ -1523,19 +1516,17 @@ impl<'a> Parser<'a> {
                     // Empty line, just skip it
                     self.bump();
                 }
-                _ => match self.parse_key() {
-                    Ok(mut mkey) => {
-                        // For regular keys, only trim trailing whitespace to preserve
-                        // any leading whitespace that might be part of the key name
-                        if self.opt.enabled_preserve_key_leading_whitespace {
-                            trim_end_in_place(&mut mkey);
-                        } else {
-                            trim_in_place(&mut mkey);
-                        }
-                        curkey = mkey;
+                _ => {
+                    let mut mkey = self.parse_key()?;
+                    // For regular keys, only trim trailing whitespace to preserve
+                    // any leading whitespace that might be part of the key name
+                    if self.opt.enabled_preserve_key_leading_whitespace {
+                        trim_end_in_place(&mut mkey);
+                    } else {
+                        trim_in_place(&mut mkey);
                     }
-                    Err(e) => return Err(e),
-                },
+                    curkey = mkey;
+                }
             }
 
             // Use specialized whitespace parsing that preserves leading spaces/tabs
@@ -3319,9 +3310,12 @@ key1=value1
 
         let mut ini = Ini::new();
         ini.set_to(Some("test"), "key".to_string(), multi.to_string());
-        
+
         let mut buf = Vec::new();
-        let opt = WriteOption { indent_multiline_value: true, ..Default::default() };
+        let opt = WriteOption {
+            indent_multiline_value: true,
+            ..Default::default()
+        };
 
         ini.write_to_opt(&mut buf, opt).unwrap();
 
@@ -3347,8 +3341,12 @@ key1=value1
 
         let ini = Ini::load_from_str_opt(
             expected,
-            ParseOption { enabled_indented_multiline_value: true, ..Default::default() },
-        ).unwrap();
+            ParseOption {
+                enabled_indented_multiline_value: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
 
         // The last \n will be eaten but that's ok
         let value = ini.get_from(Some("test"), "key").unwrap();
