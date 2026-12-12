@@ -455,3 +455,32 @@ fn preserve_comments_when_sections_are_removed() {
     "#};
     assert_eq!(result, expected_result);
 }
+
+#[test]
+fn preserve_trailing_comments_in_ini() {
+    let parsed = Ini::load_from_str_opt(
+        indoc! {r#"
+        [Display]
+        iSize W=1920
+
+        ; trailing comment
+    "#},
+        ini::ParseOption {
+            enabled_preserve_comments: true,
+            ..Default::default()
+        },
+    );
+    assert!(parsed.is_ok());
+
+    let mut conf = parsed.unwrap();
+    conf.set_i32(Some("Display"), "iSize W", 2560);
+
+    let result = conf.write_to_string().unwrap();
+    let expected_result = indoc! {r#"
+        [Display]
+        iSize W=2560
+
+        ; trailing comment
+    "#};
+    assert_eq!(result, expected_result);
+}

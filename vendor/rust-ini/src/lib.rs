@@ -832,6 +832,8 @@ impl<'a> From<Entry<'a, SectionKey, Properties>> for SectionEntry<'a> {
 #[derive(Debug, Clone)]
 pub struct Ini {
     sections: ListOrderedMultimap<SectionKey, Properties>,
+    /// Raw lines (blank lines and comments) at the end of the file, after the last section or key
+    trailing_lines: Vec<String>,
 }
 
 impl Ini {
@@ -913,7 +915,8 @@ impl Ini {
 
     /// Clear all entries
     pub fn clear(&mut self) {
-        self.sections.clear()
+        self.sections.clear();
+        self.trailing_lines.clear();
     }
 
     /// Iterate with sections
@@ -1032,6 +1035,7 @@ impl Default for Ini {
     fn default() -> Self {
         let mut result = Ini {
             sections: Default::default(),
+            trailing_lines: Vec::new(),
         };
 
         result.sections.insert(None, Default::default());
@@ -1175,6 +1179,12 @@ impl Ini {
                     writer.write_all(line_separator)?;
                 }
             }
+        }
+
+        // Lines preserved after the last section or key
+        for line in &self.trailing_lines {
+            writer.write_all(line.as_bytes())?;
+            writer.write_all(line_separator)?;
         }
         Ok(())
     }
@@ -1781,6 +1791,9 @@ impl<'a> Parser<'a> {
             // on new lines, which might be part of indented key names
             self.parse_whitespace_preserve_line_leading();
         }
+
+        // Lines after the last section or key belong to the end of the file
+        result.trailing_lines = std::mem::take(&mut self.pending_lines);
 
         Ok(result)
     }
