@@ -5,6 +5,18 @@ use std::io::BufWriter;
 
 use ini::Ini;
 
+/// Parse options used when loading the game's ini files
+///
+/// Preserves comments on load (so they are written back on save) and merges
+/// sections whose headers differ only in casing (e.g. `Gameplay` / `GamePlay`).
+pub fn game_parse_option() -> ini::ParseOption {
+    ini::ParseOption {
+        enabled_preserve_comments: true,
+        enabled_merge_duplicate_sections: true,
+        ..Default::default()
+    }
+}
+
 pub trait IniAccessors {
     fn string(&self, section: Option<&str>, key: &str) -> Option<String>;
     fn set_string(&mut self, section: Option<&str>, key: &str, value: &str);

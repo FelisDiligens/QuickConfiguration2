@@ -327,13 +327,19 @@ fn loads_and_writes_game_ini() {
 
 #[test]
 fn preserve_comments_in_ini() {
-    let parsed = Ini::load_from_str(indoc! {r#"
+    let parsed = Ini::load_from_str_opt(
+        indoc! {r#"
         ; header
         [Display]
         ; resolution comment
         iSize W=1920 ; keep me
         iSize H=1080
-    "#});
+    "#},
+        ini::ParseOption {
+            enabled_preserve_comments: true,
+            ..Default::default()
+        },
+    );
     assert!(parsed.is_ok());
 
     let mut conf = parsed.unwrap();
@@ -355,7 +361,8 @@ fn preserve_comments_in_ini() {
 
 #[test]
 fn preserve_comments_when_keys_are_removed() {
-    let parsed = Ini::load_from_str(indoc! {r#"
+    let parsed = Ini::load_from_str_opt(
+        indoc! {r#"
         ; header a
         [A] ; section A inline comment
         ; comment key1
@@ -370,7 +377,12 @@ fn preserve_comments_when_keys_are_removed() {
         [C]
         ; comment key3
         key3=3 ; inline comment key3
-    "#});
+    "#},
+        ini::ParseOption {
+            enabled_preserve_comments: true,
+            ..Default::default()
+        },
+    );
     assert!(parsed.is_ok());
 
     let mut conf = parsed.unwrap();
@@ -398,7 +410,8 @@ fn preserve_comments_when_keys_are_removed() {
 
 #[test]
 fn preserve_comments_when_sections_are_removed() {
-    let parsed = Ini::load_from_str(indoc! {r#"
+    let parsed = Ini::load_from_str_opt(
+        indoc! {r#"
         ; header a
         [A]
         ; comment key1
@@ -413,7 +426,12 @@ fn preserve_comments_when_sections_are_removed() {
         [C]
         ; comment key3
         key3=3 ; inline comment key3
-    "#});
+    "#},
+        ini::ParseOption {
+            enabled_preserve_comments: true,
+            ..Default::default()
+        },
+    );
     assert!(parsed.is_ok());
 
     let mut conf = parsed.unwrap();
