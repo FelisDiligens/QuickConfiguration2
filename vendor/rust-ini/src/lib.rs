@@ -253,6 +253,21 @@ pub struct ParseOption {
     ///
     /// The leading whitespace in key `  endpoint_url` will be preserved if `enabled_preserve_key_leading_whitespace` is set to `true`.
     pub enabled_preserve_key_leading_whitespace: bool,
+
+    /// Merge duplicate sections into the existing section instead of appending a new one
+    ///
+    /// ```ini
+    /// [Gameplay]
+    /// a = 1
+    /// [GamePlay]
+    /// b = 2
+    /// ```
+    ///
+    /// By default, a repeated section header appends a new section with the same key
+    /// (e.g. `Gameplay` and `GamePlay` with the `case-insensitive` feature), and only the
+    /// first one is returned by `section` / `get_from`. If `enabled_merge_duplicate_sections`
+    /// is set to `true`, both keys end up in a single `Gameplay` section.
+    pub enabled_merge_duplicate_sections: bool,
 }
 
 impl Default for ParseOption {
@@ -262,6 +277,7 @@ impl Default for ParseOption {
             enabled_escape: true,
             enabled_indented_multiline_value: false,
             enabled_preserve_key_leading_whitespace: false,
+            enabled_merge_duplicate_sections: false,
         }
     }
 }
@@ -1419,7 +1435,10 @@ impl<'a> Parser<'a> {
                             v.insert(Default::default());
                         }
                         SectionEntry::Occupied(mut o) => {
-                            o.append(Default::default());
+                            // A repeated header continues the existing section when merging is enabled
+                            if !self.opt.enabled_merge_duplicate_sections {
+                                o.append(Default::default());
+                            }
                         }
                     }
                 }
@@ -1469,7 +1488,10 @@ impl<'a> Parser<'a> {
                                         v.insert(Default::default());
                                     }
                                     SectionEntry::Occupied(mut o) => {
-                                        o.append(Default::default());
+                                        // A repeated header continues the existing section when merging is enabled
+                                        if !self.opt.enabled_merge_duplicate_sections {
+                                            o.append(Default::default());
+                                        }
                                     }
                                 }
                             }

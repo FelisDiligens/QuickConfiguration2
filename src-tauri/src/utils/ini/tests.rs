@@ -220,13 +220,19 @@ fn case_insensitive_sections() {
 #[test]
 fn case_duplicate_sections() {
     // Expect them to be merged:
-    let result = Ini::load_from_str(indoc! {"
+    let result = Ini::load_from_str_opt(
+        indoc! {"
         [Gameplay]
         uVATSGrenadeMineTargetingMode = 2
 
         [GamePlay]
         fFloatingQuestMarkersDistance = 100.0
-    "});
+    "},
+        ini::ParseOption {
+            enabled_merge_duplicate_sections: true,
+            ..Default::default()
+        },
+    );
     assert!(result.is_ok(), "{}", result.unwrap_err());
 
     let conf = result.unwrap();
