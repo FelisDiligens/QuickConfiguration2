@@ -1,6 +1,9 @@
 [package]
 name = "rust-ini"
-version = "0.21.3"
+# Local fork of upstream rust-ini 0.21.3 (https://github.com/zonyitoo/rust-ini)
+# The delta against the upstream crate is stored in vendor/rust-ini.patch and
+# documented in PATCHES.md (this directory). Re-apply/verify with scripts/update-vendor.sh.
+version = "0.21.3-fork.1"
 authors = ["Y. T. Chung <zonyitoo@gmail.com>"]
 description = "An Ini configuration file parsing library in Rust"
 repository = "https://github.com/zonyitoo/rust-ini"

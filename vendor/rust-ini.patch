@@ -1,0 +1,1068 @@
+diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--exclude=target' '--exclude=PATCHES.md' a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml	2026-08-26 19:11:00.000000000 +0200
++++ b/Cargo.toml	2026-12-12 16:52:13.026084810 +0100
+@@ -1,6 +1,9 @@
+ [package]
+ name = "rust-ini"
+-version = "0.21.3"
++# Local fork of upstream rust-ini 0.21.3 (https://github.com/zonyitoo/rust-ini)
++# The delta against the upstream crate is stored in vendor/rust-ini.patch and
++# documented in PATCHES.md (this directory). Re-apply/verify with scripts/update-vendor.sh.
++version = "0.21.3-fork.1"
+ authors = ["Y. T. Chung <zonyitoo@gmail.com>"]
+ description = "An Ini configuration file parsing library in Rust"
+ repository = "https://github.com/zonyitoo/rust-ini"
+diff -ruN '--exclude=.github' '--exclude=.gitignore' '--exclude=Cargo.lock' '--exclude=target' '--exclude=PATCHES.md' a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs	2026-08-26 19:11:00.000000000 +0200
++++ b/src/lib.rs	2026-12-12 16:52:13.118450081 +0100
+@@ -44,8 +44,7 @@
+ 
+ use std::{
+     borrow::Cow,
+-    char,
+-    error,
++    char, error,
+     fmt::{self, Display},
+     fs::{File, OpenOptions},
+     io::{self, Read, Write},
+@@ -175,7 +174,7 @@
+         if multiline_indent && c == '\n' {
+             escaped.push(c);
+             indent = true;
+-            continue
++            continue;
+         }
+         // if we know this is not something to escape as per policy, we just
+         // write it and continue.
+@@ -254,6 +253,34 @@
+     ///
+     /// The leading whitespace in key `  endpoint_url` will be preserved if `enabled_preserve_key_leading_whitespace` is set to `true`.
+     pub enabled_preserve_key_leading_whitespace: bool,
++
++    /// Merge duplicate sections into the existing section instead of appending a new one
++    ///
++    /// ```ini
++    /// [Gameplay]
++    /// a = 1
++    /// [GamePlay]
++    /// b = 2
++    /// ```
++    ///
++    /// By default, a repeated section header appends a new section with the same key
++    /// (e.g. `Gameplay` and `GamePlay` with the `case-insensitive` feature), and only the
++    /// first one is returned by `section` / `get_from`. If `enabled_merge_duplicate_sections`
++    /// is set to `true`, both keys end up in a single `Gameplay` section.
++    pub enabled_merge_duplicate_sections: bool,
++
++    /// Preserve comments so they are written back when saving
++    ///
++    /// ```ini
++    /// ; a whole-line comment
++    /// [Section] ; inline comment on the section header
++    /// Key = Value ; inline comment on the key
++    /// ```
++    ///
++    /// If `enabled_preserve_comments` is set to `true`, comments are kept while parsing
++    /// and written back by the `write_to_*` methods. Comments of removed keys or sections
++    /// are kept as standalone comment lines. By default comments are discarded while parsing.
++    pub enabled_preserve_comments: bool,
+ }
+ 
+ impl Default for ParseOption {
+@@ -263,6 +290,8 @@
+             enabled_escape: true,
+             enabled_indented_multiline_value: false,
+             enabled_preserve_key_leading_whitespace: false,
++            enabled_merge_duplicate_sections: false,
++            enabled_preserve_comments: false,
+         }
+     }
+ }
+@@ -277,7 +306,7 @@
+     SystemDefault,
+ 
+     /// Uses "\n" as new line separator
+-    CR,
++    LF,
+ 
+     /// Uses "\r\n" as new line separator
+     CRLF,
+@@ -302,7 +331,7 @@
+     pub fn as_str(self) -> &'static str {
+         match self {
+             LineSeparator::SystemDefault => DEFAULT_LINE_SEPARATOR,
+-            LineSeparator::CR => "\n",
++            LineSeparator::LF => "\n",
+             LineSeparator::CRLF => "\r\n",
+         }
+     }
+@@ -449,10 +478,28 @@
+     }
+ }
+ 
++/// A single property entry: its value plus any comments attached to it
++#[derive(Clone, Default, Debug, PartialEq)]
++struct Property {
++    /// The value; `None` for a comment-only entry left behind by `remove`
++    value: Option<String>,
++    /// Raw lines (blank lines and whole-line comments) preceding this entry
++    leading_lines: Vec<String>,
++    /// Raw inline comment text, starting at the comment marker (`;` or `#`)
++    inline_comment: Option<String>,
++}
++
+ /// Properties type (key-value pairs)
+ #[derive(Clone, Default, Debug, PartialEq)]
+ pub struct Properties {
+-    data: ListOrderedMultimap<PropertyKey, String>,
++    data: ListOrderedMultimap<PropertyKey, Property>,
++    /// Raw lines (blank lines and whole-line comments) preceding the section header
++    /// of the section these properties belong to
++    header_leading_lines: Vec<String>,
++    /// Raw inline comment on the section header line
++    header_inline_comment: Option<String>,
++    /// Whether the owning section was deleted via `Ini::delete` (only its comments remain)
++    header_deleted: bool,
+ }
+ 
+ impl Properties {
+@@ -463,12 +510,12 @@
+ 
+     /// Get the number of the properties
+     pub fn len(&self) -> usize {
+-        self.data.keys_len()
++        self.data.iter().filter(|(_, p)| p.value.is_some()).count()
+     }
+ 
+     /// Check if properties has 0 elements
+     pub fn is_empty(&self) -> bool {
+-        self.data.is_empty()
++        self.len() == 0
+     }
+ 
+     /// Get an iterator of the properties
+@@ -487,16 +534,32 @@
+ 
+     /// Return true if property exist
+     pub fn contains_key<S: AsRef<str>>(&self, s: S) -> bool {
+-        self.data.contains_key(property_get_key!(s.as_ref()))
++        match self.data.get(property_get_key!(s.as_ref())) {
++            Some(p) => p.value.is_some(),
++            None => false,
++        }
+     }
+ 
+     /// Insert (key, value) pair by replace
++    ///
++    /// Comments attached to an existing entry with the same key are kept.
+     pub fn insert<K, V>(&mut self, k: K, v: V)
+     where
+         K: Into<String>,
+         V: Into<String>,
+     {
+-        self.data.insert(property_insert_key!(k.into()), v.into());
++        let key = property_insert_key!(k.into());
++        if let Some(p) = self.data.get_mut(&key) {
++            p.value = Some(v.into());
++        } else {
++            self.data.insert(
++                key,
++                Property {
++                    value: Some(v.into()),
++                    ..Default::default()
++                },
++            );
++        }
+     }
+ 
+     /// Append key with (key, value) pair
+@@ -505,31 +568,64 @@
+         K: Into<String>,
+         V: Into<String>,
+     {
+-        self.data.append(property_insert_key!(k.into()), v.into());
++        self.data.append(
++            property_insert_key!(k.into()),
++            Property {
++                value: Some(v.into()),
++                ..Default::default()
++            },
++        );
+     }
+ 
+     /// Get the first value associate with the key
+     pub fn get<S: AsRef<str>>(&self, s: S) -> Option<&str> {
+-        self.data.get(property_get_key!(s.as_ref())).map(|v| v.as_str())
++        self.data
++            .get(property_get_key!(s.as_ref()))
++            .and_then(|p| p.value.as_deref())
+     }
+ 
+     /// Get all values associate with the key
+     pub fn get_all<S: AsRef<str>>(&self, s: S) -> impl DoubleEndedIterator<Item = &str> {
+-        self.data.get_all(property_get_key!(s.as_ref())).map(|v| v.as_str())
++        self.data
++            .get_all(property_get_key!(s.as_ref()))
++            .filter_map(|p| p.value.as_deref())
+     }
+ 
+     /// Remove the property with the first value of the key
++    ///
++    /// Comments attached to the entry are kept as standalone comment lines.
+     pub fn remove<S: AsRef<str>>(&mut self, s: S) -> Option<String> {
+-        self.data.remove(property_get_key!(s.as_ref()))
++        let p = self.data.get_mut(property_get_key!(s.as_ref()))?;
++        let value = p.value.take()?;
++        if let Some(inline_comment) = p.inline_comment.take() {
++            p.leading_lines.push(inline_comment);
++        }
++        Some(value)
+     }
+ 
+     /// Remove the property with all values with the same key
++    ///
++    /// Comments attached to the entries are kept as standalone comment lines.
+     pub fn remove_all<S: AsRef<str>>(&mut self, s: S) -> impl DoubleEndedIterator<Item = String> + '_ {
+-        self.data.remove_all(property_get_key!(s.as_ref()))
++        let key: PropertyKey = property_insert_key!(s.as_ref().to_owned());
++        let mut removed = Vec::new();
++        for (k, p) in self.data.iter_mut() {
++            if *k == key {
++                if let Some(value) = p.value.take() {
++                    if let Some(inline_comment) = p.inline_comment.take() {
++                        p.leading_lines.push(inline_comment);
++                    }
++                    removed.push(value);
++                }
++            }
++        }
++        removed.into_iter()
+     }
+ 
+     fn get_mut<S: AsRef<str>>(&mut self, s: S) -> Option<&mut str> {
+-        self.data.get_mut(property_get_key!(s.as_ref())).map(|v| v.as_mut_str())
++        self.data
++            .get_mut(property_get_key!(s.as_ref()))
++            .and_then(|p| p.value.as_deref_mut())
+     }
+ }
+ 
+@@ -546,52 +642,64 @@
+ }
+ 
+ pub struct PropertyIter<'a> {
+-    inner: Iter<'a, PropertyKey, String>,
++    inner: Iter<'a, PropertyKey, Property>,
+ }
+ 
+ impl<'a> Iterator for PropertyIter<'a> {
+     type Item = (&'a str, &'a str);
+ 
+     fn next(&mut self) -> Option<Self::Item> {
+-        self.inner.next().map(|(k, v)| (k.as_ref(), v.as_ref()))
++        self.inner
++            .by_ref()
++            .find_map(|(k, p)| p.value.as_deref().map(|v| (k.as_ref(), v)))
+     }
+ 
+     fn size_hint(&self) -> (usize, Option<usize>) {
+-        self.inner.size_hint()
++        // Entries skipped by next()/next_back() (removed keys, deleted sections) make the
++        // inner lower bound unreliable, so only report the upper bound
++        (0, self.inner.size_hint().1)
+     }
+ }
+ 
+ impl DoubleEndedIterator for PropertyIter<'_> {
+     fn next_back(&mut self) -> Option<Self::Item> {
+-        self.inner.next_back().map(|(k, v)| (k.as_ref(), v.as_ref()))
++        self.inner
++            .rfind(|(_, p)| p.value.is_some())
++            .and_then(|(k, p)| p.value.as_deref().map(|v| (k.as_ref(), v)))
+     }
+ }
+ 
+ /// Iterator for traversing sections
+ pub struct PropertyIterMut<'a> {
+-    inner: IterMut<'a, PropertyKey, String>,
++    inner: IterMut<'a, PropertyKey, Property>,
+ }
+ 
+ impl<'a> Iterator for PropertyIterMut<'a> {
+     type Item = (&'a str, &'a mut String);
+ 
+     fn next(&mut self) -> Option<Self::Item> {
+-        self.inner.next().map(|(k, v)| (k.as_ref(), v))
++        self.inner
++            .by_ref()
++            .find_map(|(k, p)| p.value.as_mut().map(|v| (k.as_ref(), v)))
+     }
+ 
+     fn size_hint(&self) -> (usize, Option<usize>) {
+-        self.inner.size_hint()
++        // Entries skipped by next()/next_back() (removed keys, deleted sections) make the
++        // inner lower bound unreliable, so only report the upper bound
++        (0, self.inner.size_hint().1)
+     }
+ }
+ 
+ impl DoubleEndedIterator for PropertyIterMut<'_> {
+     fn next_back(&mut self) -> Option<Self::Item> {
+-        self.inner.next_back().map(|(k, v)| (k.as_ref(), v))
++        self.inner
++            .rfind(|(_, p)| p.value.is_some())
++            .and_then(|(k, p)| p.value.as_mut().map(|v| (k.as_ref(), v)))
+     }
+ }
+ 
+ pub struct PropertiesIntoIter {
+-    inner: IntoIter<PropertyKey, String>,
++    inner: IntoIter<PropertyKey, Property>,
+ }
+ 
+ impl Iterator for PropertiesIntoIter {
+@@ -599,18 +707,22 @@
+ 
+     #[cfg_attr(not(feature = "case-insensitive"), allow(clippy::useless_conversion))]
+     fn next(&mut self) -> Option<Self::Item> {
+-        self.inner.next().map(|(k, v)| (k.into(), v))
++        self.inner.by_ref().find_map(|(k, p)| p.value.map(|v| (k.into(), v)))
+     }
+ 
+     fn size_hint(&self) -> (usize, Option<usize>) {
+-        self.inner.size_hint()
++        // Entries skipped by next()/next_back() (removed keys, deleted sections) make the
++        // inner lower bound unreliable, so only report the upper bound
++        (0, self.inner.size_hint().1)
+     }
+ }
+ 
+ impl DoubleEndedIterator for PropertiesIntoIter {
+     #[cfg_attr(not(feature = "case-insensitive"), allow(clippy::useless_conversion))]
+     fn next_back(&mut self) -> Option<Self::Item> {
+-        self.inner.next_back().map(|(k, v)| (k.into(), v))
++        self.inner
++            .rfind(|(_, p)| p.value.is_some())
++            .and_then(|(k, p)| p.value.map(|v| (k.into(), v)))
+     }
+ }
+ 
+@@ -689,7 +801,12 @@
+     /// Ensures a value is in the entry by inserting the default if empty, and returns a mutable reference to the value in the entry.
+     pub fn or_insert(self, properties: Properties) -> &'a mut Properties {
+         match self {
+-            SectionEntry::Occupied(e) => e.into_mut(),
++            SectionEntry::Occupied(e) => {
++                let props = e.into_mut();
++                // Re-using a deleted section resurrects it
++                props.header_deleted = false;
++                props
++            }
+             SectionEntry::Vacant(e) => e.insert(properties),
+         }
+     }
+@@ -697,7 +814,12 @@
+     /// Ensures a value is in the entry by inserting the result of the default function if empty, and returns a mutable reference to the value in the entry.
+     pub fn or_insert_with<F: FnOnce() -> Properties>(self, default: F) -> &'a mut Properties {
+         match self {
+-            SectionEntry::Occupied(e) => e.into_mut(),
++            SectionEntry::Occupied(e) => {
++                let props = e.into_mut();
++                // Re-using a deleted section resurrects it
++                props.header_deleted = false;
++                props
++            }
+             SectionEntry::Vacant(e) => e.insert(default()),
+         }
+     }
+@@ -716,6 +838,8 @@
+ #[derive(Debug, Clone)]
+ pub struct Ini {
+     sections: ListOrderedMultimap<SectionKey, Properties>,
++    /// Raw lines (blank lines and comments) at the end of the file, after the last section or key
++    trailing_lines: Vec<String>,
+ }
+ 
+ impl Ini {
+@@ -754,7 +878,7 @@
+     where
+         S: Into<String>,
+     {
+-        self.sections.get(&section_key!(name))
++        self.sections.get(&section_key!(name)).filter(|p| !p.header_deleted)
+     }
+ 
+     /// Get a mutable section
+@@ -762,7 +886,7 @@
+     where
+         S: Into<String>,
+     {
+-        self.sections.get_mut(&section_key!(name))
++        self.sections.get_mut(&section_key!(name)).filter(|p| !p.header_deleted)
+     }
+ 
+     /// Get all sections immutable with the same key
+@@ -770,7 +894,7 @@
+     where
+         S: Into<String>,
+     {
+-        self.sections.get_all(&section_key!(name))
++        self.sections.get_all(&section_key!(name)).filter(|p| !p.header_deleted)
+     }
+ 
+     /// Get all sections mutable with the same key
+@@ -778,7 +902,9 @@
+     where
+         S: Into<String>,
+     {
+-        self.sections.get_all_mut(&section_key!(name))
++        self.sections
++            .get_all_mut(&section_key!(name))
++            .filter(|p| !p.header_deleted)
+     }
+ 
+     /// Get the entry
+@@ -795,12 +921,16 @@
+ 
+     /// Clear all entries
+     pub fn clear(&mut self) {
+-        self.sections.clear()
++        self.sections.clear();
++        self.trailing_lines.clear();
+     }
+ 
+     /// Iterate with sections
+     pub fn sections(&self) -> impl DoubleEndedIterator<Item = Option<&str>> {
+-        self.sections.keys().map(|s| s.as_ref().map(AsRef::as_ref))
++        self.sections
++            .iter()
++            .filter(|(_, p)| !p.header_deleted)
++            .map(|(s, _)| s.as_ref().map(AsRef::as_ref))
+     }
+ 
+     /// Set key-value to a section
+@@ -856,12 +986,37 @@
+     }
+ 
+     /// Delete the first section with key, return the properties if it exists
++    ///
++    /// Comments of the section header and its keys are kept as standalone comment lines.
+     pub fn delete<S>(&mut self, section: Option<S>) -> Option<Properties>
+     where
+         S: Into<String>,
+     {
+         let key = section_key!(section);
+-        self.sections.remove(&key)
++        let props = self.sections.get_mut(&key)?;
++        if props.header_deleted {
++            return None;
++        }
++        let mut removed = Properties::new();
++        for (k, p) in props.data.iter_mut() {
++            if let Some(value) = p.value.take() {
++                if let Some(inline_comment) = p.inline_comment.take() {
++                    p.leading_lines.push(inline_comment);
++                }
++                removed.data.append(
++                    k.clone(),
++                    Property {
++                        value: Some(value),
++                        ..Default::default()
++                    },
++                );
++            }
++        }
++        if let Some(inline_comment) = props.header_inline_comment.take() {
++            props.header_leading_lines.push(inline_comment);
++        }
++        props.header_deleted = true;
++        Some(removed)
+     }
+ 
+     /// Delete the key from the section, return the value if key exists or None
+@@ -872,14 +1027,14 @@
+         self.section_mut(section).and_then(|prop| prop.remove(key))
+     }
+ 
+-    /// Total sections count
++    /// Total sections count (deleted sections are not counted)
+     pub fn len(&self) -> usize {
+-        self.sections.keys_len()
++        self.sections.iter().filter(|(_, p)| !p.header_deleted).count()
+     }
+ 
+     /// Check if object contains no section
+     pub fn is_empty(&self) -> bool {
+-        self.sections.is_empty()
++        self.sections.iter().all(|(_, p)| p.header_deleted)
+     }
+ }
+ 
+@@ -889,6 +1044,7 @@
+     fn default() -> Self {
+         let mut result = Ini {
+             sections: Default::default(),
++            trailing_lines: Vec::new(),
+         };
+ 
+         result.sections.insert(None, Default::default());
+@@ -982,31 +1138,63 @@
+     /// Write to a writer with options
+     pub fn write_to_opt<W: Write>(&self, writer: &mut W, opt: WriteOption) -> io::Result<()> {
+         let mut firstline = true;
++        let line_separator = opt.line_separator.as_str().as_bytes();
+ 
+         for (section, props) in &self.sections {
+-            if !props.data.is_empty() {
++            if !props.header_leading_lines.is_empty() {
++                // Leading lines (blank lines and comments) preserved while parsing are
++                // written back verbatim instead of an automatic empty line
++                for line in &props.header_leading_lines {
++                    writer.write_all(line.as_bytes())?;
++                    writer.write_all(line_separator)?;
++                }
++                firstline = false;
++            } else if props.data.iter().any(|(_, p)| p.value.is_some()) {
+                 if firstline {
+                     firstline = false;
+                 } else {
+                     // Write an empty line between sections
+-                    writer.write_all(opt.line_separator.as_str().as_bytes())?;
++                    writer.write_all(line_separator)?;
+                 }
+             }
+ 
+             if let Some(ref section) = *section {
+-                write!(
+-                    writer,
+-                    "[{}]{}",
+-                    escape_str_multiline(&section[..], opt.escape_policy, opt.indent_multiline_value),
+-                    opt.line_separator
+-                )?;
++                if !props.header_deleted {
++                    write!(
++                        writer,
++                        "[{}]",
++                        escape_str_multiline(&section[..], opt.escape_policy, opt.indent_multiline_value)
++                    )?;
++                    if let Some(ref comment) = props.header_inline_comment {
++                        writer.write_all(b" ")?;
++                        writer.write_all(comment.as_bytes())?;
++                    }
++                    writer.write_all(line_separator)?;
++                }
+             }
+-            for (k, v) in props.iter() {
+-                let k_str = escape_str_multiline(k, opt.escape_policy, opt.indent_multiline_value);
+-                let v_str = escape_str_multiline(v, opt.escape_policy, opt.indent_multiline_value);
+-                write!(writer, "{}{}{}{}", k_str, opt.kv_separator, v_str, opt.line_separator)?;
++            for (k, p) in props.data.iter() {
++                for line in &p.leading_lines {
++                    writer.write_all(line.as_bytes())?;
++                    writer.write_all(line_separator)?;
++                }
++                if let Some(v) = &p.value {
++                    let k_str = escape_str_multiline(k.as_ref(), opt.escape_policy, opt.indent_multiline_value);
++                    let v_str = escape_str_multiline(v, opt.escape_policy, opt.indent_multiline_value);
++                    write!(writer, "{}{}{}", k_str, opt.kv_separator, v_str)?;
++                    if let Some(comment) = &p.inline_comment {
++                        writer.write_all(b" ")?;
++                        writer.write_all(comment.as_bytes())?;
++                    }
++                    writer.write_all(line_separator)?;
++                }
+             }
+         }
++
++        // Lines preserved after the last section or key
++        for line in &self.trailing_lines {
++            writer.write_all(line.as_bytes())?;
++            writer.write_all(line_separator)?;
++        }
+         Ok(())
+     }
+ }
+@@ -1099,17 +1287,23 @@
+     type Item = (Option<&'a str>, &'a Properties);
+ 
+     fn next(&mut self) -> Option<Self::Item> {
+-        self.inner.next().map(|(k, v)| (k.as_ref().map(|s| s.as_str()), v))
++        self.inner
++            .find(|(_, p)| !p.header_deleted)
++            .map(|(k, v)| (k.as_ref().map(|s| s.as_str()), v))
+     }
+ 
+     fn size_hint(&self) -> (usize, Option<usize>) {
+-        self.inner.size_hint()
++        // Entries skipped by next()/next_back() (removed keys, deleted sections) make the
++        // inner lower bound unreliable, so only report the upper bound
++        (0, self.inner.size_hint().1)
+     }
+ }
+ 
+ impl DoubleEndedIterator for SectionIter<'_> {
+     fn next_back(&mut self) -> Option<Self::Item> {
+-        self.inner.next_back().map(|(k, v)| (k.as_ref().map(|s| s.as_str()), v))
++        self.inner
++            .rfind(|(_, p)| !p.header_deleted)
++            .map(|(k, v)| (k.as_ref().map(|s| s.as_str()), v))
+     }
+ }
+ 
+@@ -1122,17 +1316,23 @@
+     type Item = (Option<&'a str>, &'a mut Properties);
+ 
+     fn next(&mut self) -> Option<Self::Item> {
+-        self.inner.next().map(|(k, v)| (k.as_ref().map(|s| s.as_str()), v))
++        self.inner
++            .find(|(_, p)| !p.header_deleted)
++            .map(|(k, v)| (k.as_ref().map(|s| s.as_str()), v))
+     }
+ 
+     fn size_hint(&self) -> (usize, Option<usize>) {
+-        self.inner.size_hint()
++        // Entries skipped by next()/next_back() (removed keys, deleted sections) make the
++        // inner lower bound unreliable, so only report the upper bound
++        (0, self.inner.size_hint().1)
+     }
+ }
+ 
+ impl DoubleEndedIterator for SectionIterMut<'_> {
+     fn next_back(&mut self) -> Option<Self::Item> {
+-        self.inner.next_back().map(|(k, v)| (k.as_ref().map(|s| s.as_str()), v))
++        self.inner
++            .rfind(|(_, p)| !p.header_deleted)
++            .map(|(k, v)| (k.as_ref().map(|s| s.as_str()), v))
+     }
+ }
+ 
+@@ -1149,7 +1349,9 @@
+     }
+ 
+     fn size_hint(&self) -> (usize, Option<usize>) {
+-        self.inner.size_hint()
++        // Entries skipped by next()/next_back() (removed keys, deleted sections) make the
++        // inner lower bound unreliable, so only report the upper bound
++        (0, self.inner.size_hint().1)
+     }
+ }
+ 
+@@ -1217,6 +1419,10 @@
+     line: usize,
+     col: usize,
+     opt: ParseOption,
++    /// Blank lines and whole-line comments waiting to be attached to the next section or key
++    pending_lines: Vec<String>,
++    /// Inline comment captured while parsing a section header or value
++    inline_comment: Option<String>,
+ }
+ 
+ #[derive(Debug)]
+@@ -1275,6 +1481,8 @@
+             col: 0,
+             rdr,
+             opt,
++            pending_lines: Vec::new(),
++            inline_comment: None,
+         };
+ 
+         // Skip Unicode Byte Order Marker (BOM) if present
+@@ -1329,10 +1537,10 @@
+         }
+     }
+ 
+-    /// Consume all whitespace including newlines, tabs, and spaces
+-    ///
+-    /// This function consumes all types of whitespace characters until it encounters
+-    /// a non-whitespace character. Used for general whitespace cleanup between tokens.
++    // /// Consume all whitespace including newlines, tabs, and spaces
++    // ///
++    // /// This function consumes all types of whitespace characters until it encounters
++    // /// a non-whitespace character. Used for general whitespace cleanup between tokens.
+     // fn parse_whitespace(&mut self) {
+     //     while let Some(c) = self.ch {
+     //         if !c.is_whitespace() && c != '\n' && c != '\t' && c != '\r' {
+@@ -1360,7 +1568,16 @@
+                 }
+                 '\n' | '\r' => {
+                     // Consume the newline
++                    let line_break = c;
+                     self.bump();
++                    // A line break directly followed by another one is a blank line
++                    // ('\r' directly followed by '\n' is a single CRLF line break)
++                    if self.opt.enabled_preserve_comments
++                        && matches!(self.ch, Some('\n') | Some('\r'))
++                        && !(line_break == '\r' && self.ch == Some('\n'))
++                    {
++                        self.pending_lines.push(String::new());
++                    }
+                     // Check if the next line starts with spaces/tabs (potential key indentation)
+                     if matches!(self.ch, Some(' ') | Some('\t')) {
+                         // Don't consume the leading spaces/tabs - they're part of the key
+@@ -1409,44 +1626,78 @@
+                         }
+                     }
+ 
+-                    self.parse_comment();
++                    let comment = self.parse_comment();
++                    if self.opt.enabled_preserve_comments {
++                        self.pending_lines.push(comment);
++                    }
+                 }
+-                '[' => match self.parse_section() {
+-                    Ok(mut sec) => {
+-                        trim_in_place(&mut sec);
+-                        cursec = Some(sec);
+-                        match result.entry(cursec.clone()) {
+-                            SectionEntry::Vacant(v) => {
+-                                v.insert(Default::default());
+-                            }
+-                            SectionEntry::Occupied(mut o) => {
++                '[' => {
++                    let mut sec = self.parse_section()?;
++                    trim_in_place(&mut sec);
++                    cursec = Some(sec);
++                    let inline_comment = self.inline_comment.take();
++                    let pending_lines = std::mem::take(&mut self.pending_lines);
++                    match result.entry(cursec.clone()) {
++                        SectionEntry::Vacant(v) => {
++                            let mut props = Properties::new();
++                            props.header_leading_lines = pending_lines;
++                            props.header_inline_comment = inline_comment;
++                            v.insert(props);
++                        }
++                        SectionEntry::Occupied(mut o) => {
++                            if self.opt.enabled_merge_duplicate_sections {
++                                // A repeated header continues the existing section; its comments
++                                // stay with its own keys instead of the surviving (first) header
++                                self.pending_lines = pending_lines;
++                                if let Some(comment) = inline_comment {
++                                    self.pending_lines.push(comment);
++                                }
++                            } else {
+                                 o.append(Default::default());
++                                let props = o.last_mut();
++                                props.header_leading_lines.extend(pending_lines);
++                                if inline_comment.is_some() {
++                                    props.header_inline_comment = inline_comment;
++                                }
+                             }
+                         }
+                     }
+-                    Err(e) => return Err(e),
+-                },
++                }
+                 '=' | ':' => {
+                     if (curkey[..]).is_empty() {
+                         return self.error("missing key");
+                     }
+-                    match self.parse_val() {
+-                        Ok(mval) => {
+-                            match result.entry(cursec.clone()) {
+-                                SectionEntry::Vacant(v) => {
+-                                    // cursec must be None (the General Section)
+-                                    let mut prop = Properties::new();
+-                                    prop.insert(curkey, mval);
+-                                    v.insert(prop);
+-                                }
+-                                SectionEntry::Occupied(mut o) => {
+-                                    // Insert into the last (current) section
+-                                    o.last_mut().append(curkey, mval);
+-                                }
++                    {
++                        let mval = self.parse_val()?;
++                        let inline_comment = self.inline_comment.take();
++                        let pending_lines = std::mem::take(&mut self.pending_lines);
++                        match result.entry(cursec.clone()) {
++                            SectionEntry::Vacant(v) => {
++                                // cursec must be None (the General Section)
++                                let mut prop = Properties::new();
++                                prop.data.insert(
++                                    property_insert_key!(curkey),
++                                    Property {
++                                        value: Some(mval),
++                                        leading_lines: pending_lines,
++                                        inline_comment,
++                                    },
++                                );
++                                v.insert(prop);
++                            }
++                            SectionEntry::Occupied(mut o) => {
++                                // Insert into the last (current) section
++                                o.last_mut().data.append(
++                                    property_insert_key!(curkey),
++                                    Property {
++                                        value: Some(mval),
++                                        leading_lines: pending_lines,
++                                        inline_comment,
++                                    },
++                                );
+                             }
+-                            curkey = "".into();
+                         }
+-                        Err(e) => return Err(e),
++                        curkey = "".into();
+                     }
+                 }
+                 ' ' | '\t' => {
+@@ -1465,24 +1716,45 @@
+                     match self.ch {
+                         Some('[') => {
+                             // This is a section header, parse it as such
+-                            match self.parse_section() {
+-                                Ok(mut sec) => {
+-                                    trim_in_place(&mut sec);
+-                                    cursec = Some(sec);
+-                                    match result.entry(cursec.clone()) {
+-                                        SectionEntry::Vacant(v) => {
+-                                            v.insert(Default::default());
+-                                        }
+-                                        SectionEntry::Occupied(mut o) => {
++                            {
++                                let mut sec = self.parse_section()?;
++                                trim_in_place(&mut sec);
++                                cursec = Some(sec);
++                                let inline_comment = self.inline_comment.take();
++                                let pending_lines = std::mem::take(&mut self.pending_lines);
++                                match result.entry(cursec.clone()) {
++                                    SectionEntry::Vacant(v) => {
++                                        let mut props = Properties::new();
++                                        props.header_leading_lines = pending_lines;
++                                        props.header_inline_comment = inline_comment;
++                                        v.insert(props);
++                                    }
++                                    SectionEntry::Occupied(mut o) => {
++                                        if self.opt.enabled_merge_duplicate_sections {
++                                            // A repeated header continues the existing section; its comments
++                                            // stay with its own keys instead of the surviving (first) header
++                                            self.pending_lines = pending_lines;
++                                            if let Some(comment) = inline_comment {
++                                                self.pending_lines.push(comment);
++                                            }
++                                        } else {
+                                             o.append(Default::default());
++                                            let props = o.last_mut();
++                                            props.header_leading_lines.extend(pending_lines);
++                                            if inline_comment.is_some() {
++                                                props.header_inline_comment = inline_comment;
++                                            }
+                                         }
+                                     }
+                                 }
+-                                Err(e) => return Err(e),
+                             }
+                         }
+                         Some('\n') | Some('\r') => {
+                             // This is just leading whitespace before a newline, skip it
++                            if self.opt.enabled_preserve_comments {
++                                // The line contained only whitespace, keep it as a blank line
++                                self.pending_lines.push(String::new());
++                            }
+                             self.bump(); // Consume the newline
+                             continue;
+                         }
+@@ -1491,7 +1763,10 @@
+                             // Without this arm it would fall through to key parsing,
+                             // which scans past the comment marker and across the
+                             // newline to the next line's `=`, dropping that pair.
+-                            self.parse_comment();
++                            let comment = self.parse_comment();
++                            if self.opt.enabled_preserve_comments {
++                                self.pending_lines.push(consumed_whitespace + &comment);
++                            }
+                         }
+                         _ => {
+                             // This is a key with leading whitespace, parse the rest of it
+@@ -1521,21 +1796,22 @@
+                 }
+                 '\n' | '\r' => {
+                     // Empty line, just skip it
++                    if self.opt.enabled_preserve_comments {
++                        self.pending_lines.push(String::new());
++                    }
+                     self.bump();
+                 }
+-                _ => match self.parse_key() {
+-                    Ok(mut mkey) => {
+-                        // For regular keys, only trim trailing whitespace to preserve
+-                        // any leading whitespace that might be part of the key name
+-                        if self.opt.enabled_preserve_key_leading_whitespace {
+-                            trim_end_in_place(&mut mkey);
+-                        } else {
+-                            trim_in_place(&mut mkey);
+-                        }
+-                        curkey = mkey;
++                _ => {
++                    let mut mkey = self.parse_key()?;
++                    // For regular keys, only trim trailing whitespace to preserve
++                    // any leading whitespace that might be part of the key name
++                    if self.opt.enabled_preserve_key_leading_whitespace {
++                        trim_end_in_place(&mut mkey);
++                    } else {
++                        trim_in_place(&mut mkey);
+                     }
+-                    Err(e) => return Err(e),
+-                },
++                    curkey = mkey;
++                }
+             }
+ 
+             // Use specialized whitespace parsing that preserves leading spaces/tabs
+@@ -1543,16 +1819,27 @@
+             self.parse_whitespace_preserve_line_leading();
+         }
+ 
++        // Lines after the last section or key belong to the end of the file
++        result.trailing_lines = std::mem::take(&mut self.pending_lines);
++
+         Ok(result)
+     }
+ 
+-    fn parse_comment(&mut self) {
++    /// Consume a comment up to the end of the line and return its raw text,
++    /// starting at the comment marker (`;` or `#`)
++    ///
++    /// The line break itself is left unconsumed.
++    fn parse_comment(&mut self) -> String {
++        let mut comment = String::new();
+         while let Some(c) = self.ch {
+-            self.bump();
+             if c == '\n' {
+                 break;
+             }
++            comment.push(c);
++            self.bump();
+         }
++        trim_end_in_place(&mut comment);
++        comment
+     }
+ 
+     fn parse_str_until(&mut self, endpoint: &[Option<char>], check_inline_comment: bool) -> Result<String, ParseError> {
+@@ -1569,8 +1856,15 @@
+                     match self.ch {
+                         Some('#') | Some(';') => {
+                             // [space]#, [space]; starts an inline comment
+-                            self.parse_comment();
++                            let comment = self.parse_comment();
++                            if self.opt.enabled_preserve_comments {
++                                self.inline_comment = Some(comment);
++                            }
+                             if in_line_continuation {
++                                // The comment ends the line, continue with the next one
++                                if self.ch == Some('\n') {
++                                    self.bump();
++                                }
+                                 result.push(ch);
+                                 continue;
+                             } else {
+@@ -1588,7 +1882,14 @@
+                 }
+                 #[cfg(feature = "inline-comment")]
+                 ch if check_inline_comment && in_line_continuation && (ch == '#' || ch == ';') => {
+-                    self.parse_comment();
++                    let comment = self.parse_comment();
++                    if self.opt.enabled_preserve_comments {
++                        self.inline_comment = Some(comment);
++                    }
++                    // The comment ends the line, continue with the next one
++                    if self.ch == Some('\n') {
++                        self.bump();
++                    }
+                     continue;
+                 }
+                 '\\' => {
+@@ -1683,8 +1984,17 @@
+ 
+                 // Deal with inline comment
+                 #[cfg(feature = "inline-comment")]
+-                if matches!(self.ch, Some('#') | Some(';')) {
+-                    self.parse_comment();
++                {
++                    // Consume whitespace between ']' and a possible inline comment
++                    while matches!(self.ch, Some(' ') | Some('\t')) {
++                        self.bump();
++                    }
++                    if matches!(self.ch, Some('#') | Some(';')) {
++                        let comment = self.parse_comment();
++                        if self.opt.enabled_preserve_comments {
++                            self.inline_comment = Some(comment);
++                        }
++                    }
+                 }
+ 
+                 Ok(sec)
+@@ -2514,7 +2824,7 @@
+         let ini = Ini::new();
+ 
+         let opt = WriteOption {
+-            line_separator: LineSeparator::CR,
++            line_separator: LineSeparator::LF,
+             ..Default::default()
+         };
+         let mut buf = Vec::new();
+@@ -2540,7 +2850,7 @@
+             ini.write_to_opt(
+                 &mut buf,
+                 WriteOption {
+-                    line_separator: LineSeparator::CR,
++                    line_separator: LineSeparator::LF,
+                     ..Default::default()
+                 },
+             )
+@@ -3319,9 +3629,12 @@
+ 
+         let mut ini = Ini::new();
+         ini.set_to(Some("test"), "key".to_string(), multi.to_string());
+-        
++
+         let mut buf = Vec::new();
+-        let opt = WriteOption { indent_multiline_value: true, ..Default::default() };
++        let opt = WriteOption {
++            indent_multiline_value: true,
++            ..Default::default()
++        };
+ 
+         ini.write_to_opt(&mut buf, opt).unwrap();
+ 
+@@ -3347,11 +3660,39 @@
+ 
+         let ini = Ini::load_from_str_opt(
+             expected,
+-            ParseOption { enabled_indented_multiline_value: true, ..Default::default() },
+-        ).unwrap();
++            ParseOption {
++                enabled_indented_multiline_value: true,
++                ..Default::default()
++            },
++        )
++        .unwrap();
+ 
+         // The last \n will be eaten but that's ok
+         let value = ini.get_from(Some("test"), "key").unwrap();
+         assert_eq!(format!("{}\n", value), multi);
+     }
+ }
++
++#[cfg(test)]
++mod fork_tests {
++    use super::*;
++
++    #[test]
++    fn delete_section_returns_all_duplicate_values() {
++        let mut ini = Ini::load_from_str("[A]\na=1\na=2\nb=3\n").unwrap();
++        let removed = ini.delete(Some("A")).unwrap();
++        assert_eq!(removed.get_all("a").collect::<Vec<&str>>(), vec!["1", "2"]);
++        assert_eq!(removed.get("b"), Some("3"));
++    }
++
++    #[test]
++    fn repeated_delete_returns_none_and_len_skips_deleted() {
++        let mut ini = Ini::load_from_str("[A]\na=1\n[B]\nb=2\n").unwrap();
++        assert_eq!(ini.len(), 3);
++        assert!(ini.delete(Some("A")).is_some());
++        assert!(ini.delete(Some("A")).is_none(), "already deleted section returns None");
++        assert_eq!(ini.len(), 2, "deleted sections are not counted");
++        assert_eq!(ini.sections().count(), 2);
++        assert!(!ini.is_empty());
++    }
++}

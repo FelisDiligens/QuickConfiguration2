@@ -4500,7 +4500,7 @@ dependencies = [
 
 [[package]]
 name = "rust-ini"
-version = "0.21.3"
+version = "0.21.3-fork.1"
 dependencies = [
  "cfg-if",
  "ordered-multimap",
