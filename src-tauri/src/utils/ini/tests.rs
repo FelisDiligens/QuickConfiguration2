@@ -3,7 +3,7 @@
 use indoc::indoc;
 use ini::Ini;
 
-use crate::utils::ini::{IniAccessors, IniWriterExt, escape_windows_path_separators};
+use crate::utils::ini::{IniAccessors, IniWriterExt};
 
 #[test]
 fn getting_i32() {
@@ -276,9 +276,15 @@ fn failed_parse() {
 
 #[test]
 fn escape_backslashes_in_ini() {
-    let result = Ini::load_from_str(&escape_windows_path_separators(indoc! {r#"
-        path = C:\Users\username\Downloads
-    "#}));
+    let result = Ini::load_from_str_opt(
+        indoc! {r#"
+            path = C:\Users\username\Downloads
+        "#},
+        ini::ParseOption {
+            enabled_escape: false,
+            ..Default::default()
+        },
+    );
     assert!(result.is_ok());
 
     let conf = result.unwrap();
@@ -290,13 +296,13 @@ fn escape_backslashes_in_ini() {
 
 #[test]
 fn preserve_comments_in_ini() {
-    let parsed = Ini::load_from_str(&escape_windows_path_separators(indoc! {r#"
+    let parsed = Ini::load_from_str(indoc! {r#"
         ; header
         [Display]
         ; resolution comment
         iSize W=1920 ; keep me
         iSize H=1080
-    "#}));
+    "#});
     assert!(parsed.is_ok());
 
     let mut conf = parsed.unwrap();
@@ -318,7 +324,7 @@ fn preserve_comments_in_ini() {
 
 #[test]
 fn preserve_comments_when_keys_are_removed() {
-    let parsed = Ini::load_from_str(&escape_windows_path_separators(indoc! {r#"
+    let parsed = Ini::load_from_str(indoc! {r#"
         ; header a
         [A] ; section A inline comment
         ; comment key1
@@ -333,7 +339,7 @@ fn preserve_comments_when_keys_are_removed() {
         [C]
         ; comment key3
         key3=3 ; inline comment key3
-    "#}));
+    "#});
     assert!(parsed.is_ok());
 
     let mut conf = parsed.unwrap();
@@ -361,7 +367,7 @@ fn preserve_comments_when_keys_are_removed() {
 
 #[test]
 fn preserve_comments_when_sections_are_removed() {
-    let parsed = Ini::load_from_str(&escape_windows_path_separators(indoc! {r#"
+    let parsed = Ini::load_from_str(indoc! {r#"
         ; header a
         [A]
         ; comment key1
@@ -376,7 +382,7 @@ fn preserve_comments_when_sections_are_removed() {
         [C]
         ; comment key3
         key3=3 ; inline comment key3
-    "#}));
+    "#});
     assert!(parsed.is_ok());
 
     let mut conf = parsed.unwrap();

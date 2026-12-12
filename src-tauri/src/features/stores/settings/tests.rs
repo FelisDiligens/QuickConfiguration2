@@ -6,7 +6,6 @@ use ini::Ini;
 use crate::features::stores::settings::legacy::{
     LegacyBundledLoadOrder, LegacyConfig, LegacyThemeType,
 };
-use crate::utils::ini::escape_windows_path_separators;
 
 use super::models::{Settings, Theme};
 
@@ -58,7 +57,7 @@ fn read_legacy_config_with_defaults() {
 
 #[test]
 fn read_legacy_config() {
-    let result = Ini::load_from_str(&escape_windows_path_separators(indoc! {"
+    let result = Ini::load_from_str(indoc! {"
         [General]
         sVersion=1.12.9
         sPreviousVersion=1.12.9
@@ -96,7 +95,7 @@ fn read_legacy_config() {
         iWidth=900
         iHeight=650
         bMaximised=0
-    "}));
+    "});
     assert!(result.is_ok(), "{}", result.unwrap_err());
 
     let ini = result.unwrap();
@@ -116,7 +115,8 @@ fn read_legacy_config() {
 
 #[test]
 fn read_legacy_config_v1_11() {
-    let result = Ini::load_from_str(&escape_windows_path_separators(indoc! {r#"
+    let result = Ini::load_from_str_opt(
+        indoc! {r#"
         [Preferences]
         uGameEdition=4
         sGamePath=D:\XboxGames\Fallout 76\Content
@@ -167,7 +167,12 @@ fn read_legacy_config_v1_11() {
 
         [Translations]
         sLastUpdated=2022-09-02T19:11:38Z
-    "#}));
+    "#},
+        ini::ParseOption {
+            enabled_escape: false,
+            ..Default::default()
+        },
+    );
     assert!(result.is_ok(), "{}", result.unwrap_err());
 
     let ini = result.unwrap();
