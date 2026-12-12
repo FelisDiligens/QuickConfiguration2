@@ -484,3 +484,40 @@ fn preserve_trailing_comments_in_ini() {
     "#};
     assert_eq!(result, expected_result);
 }
+
+#[test]
+fn merge_duplicate_sections_preserves_comments() {
+    // Duplicate headers are merged; comments of the repeated header stay with its own keys
+    let input = indoc! {r#"
+        ; a
+        [A] ; first header comment
+        x=1
+        ; b
+        [A] ; second header comment
+        y=2
+    "#};
+    let parsed = Ini::load_from_str_opt(
+        input,
+        ini::ParseOption {
+            enabled_preserve_comments: true,
+            enabled_merge_duplicate_sections: true,
+            ..Default::default()
+        },
+    );
+    assert!(parsed.is_ok());
+
+    let conf = parsed.unwrap();
+    assert_eq!(conf.i32(Some("a"), "x"), Some(1));
+    assert_eq!(conf.i32(Some("A"), "y"), Some(2));
+
+    let result = conf.write_to_string().unwrap();
+    let expected_result = indoc! {r#"
+        ; a
+        [A] ; first header comment
+        x=1
+        ; b
+        ; second header comment
+        y=2
+    "#};
+    assert_eq!(result, expected_result);
+}

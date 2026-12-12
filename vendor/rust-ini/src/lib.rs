@@ -655,7 +655,9 @@ impl<'a> Iterator for PropertyIter<'a> {
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        self.inner.size_hint()
+        // Entries skipped by next()/next_back() (removed keys, deleted sections) make the
+        // inner lower bound unreliable, so only report the upper bound
+        (0, self.inner.size_hint().1)
     }
 }
 
@@ -682,7 +684,9 @@ impl<'a> Iterator for PropertyIterMut<'a> {
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        self.inner.size_hint()
+        // Entries skipped by next()/next_back() (removed keys, deleted sections) make the
+        // inner lower bound unreliable, so only report the upper bound
+        (0, self.inner.size_hint().1)
     }
 }
 
@@ -707,7 +711,9 @@ impl Iterator for PropertiesIntoIter {
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        self.inner.size_hint()
+        // Entries skipped by next()/next_back() (removed keys, deleted sections) make the
+        // inner lower bound unreliable, so only report the upper bound
+        (0, self.inner.size_hint().1)
     }
 }
 
@@ -988,13 +994,16 @@ impl Ini {
     {
         let key = section_key!(section);
         let props = self.sections.get_mut(&key)?;
+        if props.header_deleted {
+            return None;
+        }
         let mut removed = Properties::new();
         for (k, p) in props.data.iter_mut() {
             if let Some(value) = p.value.take() {
                 if let Some(inline_comment) = p.inline_comment.take() {
                     p.leading_lines.push(inline_comment);
                 }
-                removed.data.insert(
+                removed.data.append(
                     k.clone(),
                     Property {
                         value: Some(value),
@@ -1018,14 +1027,14 @@ impl Ini {
         self.section_mut(section).and_then(|prop| prop.remove(key))
     }
 
-    /// Total sections count
+    /// Total sections count (deleted sections are not counted)
     pub fn len(&self) -> usize {
-        self.sections.keys_len()
+        self.sections.iter().filter(|(_, p)| !p.header_deleted).count()
     }
 
     /// Check if object contains no section
     pub fn is_empty(&self) -> bool {
-        self.sections.is_empty()
+        self.sections.iter().all(|(_, p)| p.header_deleted)
     }
 }
 
@@ -1284,7 +1293,9 @@ impl<'a> Iterator for SectionIter<'a> {
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        self.inner.size_hint()
+        // Entries skipped by next()/next_back() (removed keys, deleted sections) make the
+        // inner lower bound unreliable, so only report the upper bound
+        (0, self.inner.size_hint().1)
     }
 }
 
@@ -1311,7 +1322,9 @@ impl<'a> Iterator for SectionIterMut<'a> {
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        self.inner.size_hint()
+        // Entries skipped by next()/next_back() (removed keys, deleted sections) make the
+        // inner lower bound unreliable, so only report the upper bound
+        (0, self.inner.size_hint().1)
     }
 }
 
@@ -1336,7 +1349,9 @@ impl Iterator for SectionIntoIter {
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        self.inner.size_hint()
+        // Entries skipped by next()/next_back() (removed keys, deleted sections) make the
+        // inner lower bound unreliable, so only report the upper bound
+        (0, self.inner.size_hint().1)
     }
 }
 
@@ -1630,14 +1645,20 @@ impl<'a> Parser<'a> {
                             v.insert(props);
                         }
                         SectionEntry::Occupied(mut o) => {
-                            // A repeated header continues the existing section when merging is enabled
-                            if !self.opt.enabled_merge_duplicate_sections {
+                            if self.opt.enabled_merge_duplicate_sections {
+                                // A repeated header continues the existing section; its comments
+                                // stay with its own keys instead of the surviving (first) header
+                                self.pending_lines = pending_lines;
+                                if let Some(comment) = inline_comment {
+                                    self.pending_lines.push(comment);
+                                }
+                            } else {
                                 o.append(Default::default());
-                            }
-                            let props = o.last_mut();
-                            props.header_leading_lines.extend(pending_lines);
-                            if inline_comment.is_some() {
-                                props.header_inline_comment = inline_comment;
+                                let props = o.last_mut();
+                                props.header_leading_lines.extend(pending_lines);
+                                if inline_comment.is_some() {
+                                    props.header_inline_comment = inline_comment;
+                                }
                             }
                         }
                     }
@@ -1709,14 +1730,20 @@ impl<'a> Parser<'a> {
                                         v.insert(props);
                                     }
                                     SectionEntry::Occupied(mut o) => {
-                                        // A repeated header continues the existing section when merging is enabled
-                                        if !self.opt.enabled_merge_duplicate_sections {
+                                        if self.opt.enabled_merge_duplicate_sections {
+                                            // A repeated header continues the existing section; its comments
+                                            // stay with its own keys instead of the surviving (first) header
+                                            self.pending_lines = pending_lines;
+                                            if let Some(comment) = inline_comment {
+                                                self.pending_lines.push(comment);
+                                            }
+                                        } else {
                                             o.append(Default::default());
-                                        }
-                                        let props = o.last_mut();
-                                        props.header_leading_lines.extend(pending_lines);
-                                        if inline_comment.is_some() {
-                                            props.header_inline_comment = inline_comment;
+                                            let props = o.last_mut();
+                                            props.header_leading_lines.extend(pending_lines);
+                                            if inline_comment.is_some() {
+                                                props.header_inline_comment = inline_comment;
+                                            }
                                         }
                                     }
                                 }
@@ -3643,5 +3670,29 @@ key1=value1
         // The last \n will be eaten but that's ok
         let value = ini.get_from(Some("test"), "key").unwrap();
         assert_eq!(format!("{}\n", value), multi);
+    }
+}
+
+#[cfg(test)]
+mod fork_tests {
+    use super::*;
+
+    #[test]
+    fn delete_section_returns_all_duplicate_values() {
+        let mut ini = Ini::load_from_str("[A]\na=1\na=2\nb=3\n").unwrap();
+        let removed = ini.delete(Some("A")).unwrap();
+        assert_eq!(removed.get_all("a").collect::<Vec<&str>>(), vec!["1", "2"]);
+        assert_eq!(removed.get("b"), Some("3"));
+    }
+
+    #[test]
+    fn repeated_delete_returns_none_and_len_skips_deleted() {
+        let mut ini = Ini::load_from_str("[A]\na=1\n[B]\nb=2\n").unwrap();
+        assert_eq!(ini.len(), 3);
+        assert!(ini.delete(Some("A")).is_some());
+        assert!(ini.delete(Some("A")).is_none(), "already deleted section returns None");
+        assert_eq!(ini.len(), 2, "deleted sections are not counted");
+        assert_eq!(ini.sections().count(), 2);
+        assert!(!ini.is_empty());
     }
 }
