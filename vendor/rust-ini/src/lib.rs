@@ -306,7 +306,7 @@ pub enum LineSeparator {
     SystemDefault,
 
     /// Uses "\n" as new line separator
-    CR,
+    LF,
 
     /// Uses "\r\n" as new line separator
     CRLF,
@@ -331,7 +331,7 @@ impl LineSeparator {
     pub fn as_str(self) -> &'static str {
         match self {
             LineSeparator::SystemDefault => DEFAULT_LINE_SEPARATOR,
-            LineSeparator::CR => "\n",
+            LineSeparator::LF => "\n",
             LineSeparator::CRLF => "\r\n",
         }
     }
@@ -2824,7 +2824,7 @@ a3 = n3
         let ini = Ini::new();
 
         let opt = WriteOption {
-            line_separator: LineSeparator::CR,
+            line_separator: LineSeparator::LF,
             ..Default::default()
         };
         let mut buf = Vec::new();
@@ -2850,7 +2850,7 @@ a3 = n3
             ini.write_to_opt(
                 &mut buf,
                 WriteOption {
-                    line_separator: LineSeparator::CR,
+                    line_separator: LineSeparator::LF,
                     ..Default::default()
                 },
             )
