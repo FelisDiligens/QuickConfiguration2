@@ -1,6 +1,8 @@
 #[cfg(test)]
 pub mod tests;
 
+use std::io::BufWriter;
+
 use ini::Ini;
 
 pub trait IniAccessors {
@@ -108,6 +110,24 @@ impl IniAccessors for Ini {
 
     fn has(&self, section: Option<&str>, key: &str) -> bool {
         self.get_from(section, key).is_some()
+    }
+}
+
+pub trait IniWriterExt {
+    fn write_to_string(&self) -> anyhow::Result<String>;
+    fn write_to_string_opt(&self, options: ini::WriteOption) -> anyhow::Result<String>;
+}
+
+impl IniWriterExt for Ini {
+    fn write_to_string(&self) -> anyhow::Result<String> {
+        self.write_to_string_opt(ini::WriteOption::default())
+    }
+
+    fn write_to_string_opt(&self, options: ini::WriteOption) -> anyhow::Result<String> {
+        let mut buf = BufWriter::new(Vec::new());
+        self.write_to_opt(&mut buf, options)?;
+        let bytes = buf.into_inner()?;
+        Ok(String::from_utf8(bytes)?)
     }
 }
 

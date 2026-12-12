@@ -3,7 +3,7 @@
 use indoc::indoc;
 use ini::Ini;
 
-use crate::utils::ini::{IniAccessors, escape_windows_path_separators};
+use crate::utils::ini::{IniAccessors, IniWriterExt, escape_windows_path_separators};
 
 #[test]
 fn getting_i32() {
@@ -218,6 +218,32 @@ fn case_insensitive_sections() {
 }
 
 #[test]
+fn case_duplicate_sections() {
+    // Expect them to be merged:
+    let result = Ini::load_from_str(indoc! {"
+        [Gameplay]
+        uVATSGrenadeMineTargetingMode = 2
+
+        [GamePlay]
+        fFloatingQuestMarkersDistance = 100.0
+    "});
+    assert!(result.is_ok(), "{}", result.unwrap_err());
+
+    let conf = result.unwrap();
+    println!("{:?}", conf);
+    assert_eq!(
+        conf.i32(Some("Gameplay"), "uVATSGrenadeMineTargetingMode"),
+        Some(2),
+        "should get [Gameplay] uVATSGrenadeMineTargetingMode (first section)"
+    );
+    assert_eq!(
+        conf.f32(Some("GamePlay"), "fFloatingQuestMarkersDistance"),
+        Some(100.0),
+        "should get [GamePlay] fFloatingQuestMarkersDistance (second section)"
+    );
+}
+
+#[test]
 fn successful_parse() {
     let result = Ini::load_from_str(indoc! {"
         bVal1 = 1
@@ -260,4 +286,117 @@ fn escape_backslashes_in_ini() {
         conf.string(None, "path").unwrap(),
         r"C:\Users\username\Downloads"
     );
+}
+
+#[test]
+fn preserve_comments_in_ini() {
+    let parsed = Ini::load_from_str(&escape_windows_path_separators(indoc! {r#"
+        ; header
+        [Display]
+        ; resolution comment
+        iSize W=1920 ; keep me
+        iSize H=1080
+    "#}));
+    assert!(parsed.is_ok());
+
+    let mut conf = parsed.unwrap();
+    conf.set_i32(Some("Display"), "iSize W", 2560);
+    conf.set_i32(Some("Display"), "iSize H", 1440);
+    conf.set_f32(Some("Display"), "fDefaultWorldFOV", 100f32);
+
+    let result = conf.write_to_string().unwrap();
+    let expected_result = indoc! {r#"
+        ; header
+        [Display]
+        ; resolution comment
+        iSize W=2560 ; keep me
+        iSize H=1440
+        fDefaultWorldFOV=100
+    "#};
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn preserve_comments_when_keys_are_removed() {
+    let parsed = Ini::load_from_str(&escape_windows_path_separators(indoc! {r#"
+        ; header a
+        [A] ; section A inline comment
+        ; comment key1
+        key1=1 ; inline comment key1
+        
+        ; header b
+        [B]
+        ; comment key2
+        key2=2 ; inline comment key2
+
+        ; header c
+        [C]
+        ; comment key3
+        key3=3 ; inline comment key3
+    "#}));
+    assert!(parsed.is_ok());
+
+    let mut conf = parsed.unwrap();
+    conf.delete_from(Some("B"), "key2");
+
+    let result = conf.write_to_string().unwrap();
+    let expected_result = indoc! {r#"
+        ; header a
+        [A] ; section A inline comment
+        ; comment key1
+        key1=1 ; inline comment key1
+        
+        ; header b
+        [B]
+        ; comment key2
+        ; inline comment key2
+
+        ; header c
+        [C]
+        ; comment key3
+        key3=3 ; inline comment key3
+    "#};
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn preserve_comments_when_sections_are_removed() {
+    let parsed = Ini::load_from_str(&escape_windows_path_separators(indoc! {r#"
+        ; header a
+        [A]
+        ; comment key1
+        key1=1 ; inline comment key1
+        
+        ; header b
+        [B]
+        ; comment key2
+        ; inline comment key2
+
+        ; header c
+        [C]
+        ; comment key3
+        key3=3 ; inline comment key3
+    "#}));
+    assert!(parsed.is_ok());
+
+    let mut conf = parsed.unwrap();
+    conf.delete(Some("B"));
+
+    let result = conf.write_to_string().unwrap();
+    let expected_result = indoc! {r#"
+        ; header a
+        [A]
+        ; comment key1
+        key1=1 ; inline comment key1
+        
+        ; header b
+        ; comment key2
+        ; inline comment key2
+
+        ; header c
+        [C]
+        ; comment key3
+        key3=3 ; inline comment key3
+    "#};
+    assert_eq!(result, expected_result);
 }
