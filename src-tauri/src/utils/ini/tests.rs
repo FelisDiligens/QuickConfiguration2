@@ -295,6 +295,31 @@ fn escape_backslashes_in_ini() {
 }
 
 #[test]
+fn loads_and_writes_game_ini() {
+    let game_ini = std::fs::read_to_string("./tests/fixtures/Fallout76Prefs.ini")
+        .expect("test fixture to exist and load");
+    let parsed = Ini::load_from_str_opt(
+        &game_ini,
+        ini::ParseOption {
+            enabled_escape: false,
+            ..Default::default()
+        },
+    );
+    assert!(parsed.is_ok());
+
+    let result = parsed
+        .unwrap()
+        .write_to_string_opt(ini::WriteOption {
+            line_separator: ini::LineSeparator::CRLF,
+            ..Default::default()
+        })
+        .unwrap();
+    let expected_result = std::fs::read_to_string("./tests/fixtures/Fallout76Prefs_formatted.ini")
+        .expect("test fixture to exist and load");
+    assert_eq!(result, expected_result);
+}
+
+#[test]
 fn preserve_comments_in_ini() {
     let parsed = Ini::load_from_str(indoc! {r#"
         ; header
