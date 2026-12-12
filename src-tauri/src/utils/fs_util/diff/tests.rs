@@ -18,14 +18,14 @@ pub mod files_equal_tests {
             "tests/fixtures/general_none_sounds.ba2",
         );
         assert!(result.is_ok(), "{}", result.unwrap_err());
-        assert_eq!(result.unwrap(), true);
+        assert!(result.unwrap());
     }
 
     #[test]
     fn test_files_equal_are_identical_small_files() {
         let result = files_equal("tests/fixtures/test.txt", "tests/fixtures/test.txt");
         assert!(result.is_ok(), "{}", result.unwrap_err());
-        assert_eq!(result.unwrap(), true);
+        assert!(result.unwrap());
     }
 
     #[test]
@@ -35,7 +35,7 @@ pub mod files_equal_tests {
             "tests/fixtures/general_default.ba2",
         );
         assert!(result.is_ok(), "{}", result.unwrap_err());
-        assert_eq!(result.unwrap(), false);
+        assert!(!result.unwrap());
     }
 
     fn setup_file(offset: SeekFrom) -> (TempDir, PathBuf) {
@@ -48,7 +48,7 @@ pub mod files_equal_tests {
             .open(&modified_path)
             .unwrap();
         modified_file.seek(offset).unwrap();
-        modified_file.write(&[0xff, 0xff, 0xff, 0xff]).unwrap();
+        modified_file.write_all(&[0xff, 0xff, 0xff, 0xff]).unwrap();
 
         (tmp_dir, modified_path)
     }
@@ -58,7 +58,7 @@ pub mod files_equal_tests {
         let (_tmp_dir, modified_path) = setup_file(SeekFrom::Start(67758));
         let result = files_equal("tests/fixtures/general_none_sounds.ba2", modified_path);
         assert!(result.is_ok(), "{}", result.unwrap_err());
-        assert_eq!(result.unwrap(), false);
+        assert!(!result.unwrap());
     }
 
     #[test]
@@ -66,7 +66,7 @@ pub mod files_equal_tests {
         let (_tmp_dir, modified_path) = setup_file(SeekFrom::End(-4));
         let result = files_equal("tests/fixtures/general_none_sounds.ba2", modified_path);
         assert!(result.is_ok(), "{}", result.unwrap_err());
-        assert_eq!(result.unwrap(), false);
+        assert!(!result.unwrap());
     }
 
     #[test]
@@ -79,6 +79,6 @@ pub mod files_equal_tests {
 
         let result = files_equal(test_file_a, test_file_b);
         assert!(result.is_ok(), "{}", result.unwrap_err());
-        assert_eq!(result.unwrap(), false);
+        assert!(!result.unwrap());
     }
 }

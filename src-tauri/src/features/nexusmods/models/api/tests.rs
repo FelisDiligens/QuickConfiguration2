@@ -51,7 +51,7 @@ fn test_mod_info_json_load_published() {
     let mod_info: ModInfo = result.unwrap();
     assert_eq!(mod_info.mod_id, 546);
     assert_eq!(mod_info.domain_name, "fallout76");
-    assert_eq!(mod_info.contains_adult_content, false);
+    assert!(!mod_info.contains_adult_content);
     assert_eq!(
         mod_info.name.unwrap(),
         "Fallout 76 Quick Configuration - INI-Editor and Mod Manager"
@@ -63,7 +63,7 @@ fn test_mod_info_json_load_published() {
     assert_eq!(mod_info.created_timestamp, 1586526633);
     assert_eq!(mod_info.updated_timestamp, 1753040884);
     assert_eq!(mod_info.status, "published");
-    assert_eq!(mod_info.available, true);
+    assert!(mod_info.available);
     assert_eq!(
         mod_info.endorsement.endorse_status,
         EndorseStatus::Undecided
@@ -118,9 +118,9 @@ fn test_mod_info_json_load_hidden() {
     let mod_info: ModInfo = result.unwrap();
     assert_eq!(mod_info.mod_id, 546);
     assert_eq!(mod_info.domain_name, "fallout76");
-    assert_eq!(mod_info.contains_adult_content, false);
+    assert!(!mod_info.contains_adult_content);
     assert_eq!(mod_info.status, "hidden");
-    assert_eq!(mod_info.available, false);
+    assert!(!mod_info.available);
     assert_eq!(mod_info.name, None);
     assert_eq!(mod_info.author, "FelisDiligens");
     assert_eq!(mod_info.uploaded_by, "FelisDiligens");
@@ -267,7 +267,7 @@ fn test_mod_files_json_load_1() {
     assert_eq!(mod_file.version, "v1.12.9");
     assert_eq!(mod_file.category_id, 1);
     assert_eq!(mod_file.category_name.as_ref().unwrap(), "MAIN");
-    assert_eq!(mod_file.is_primary, false);
+    assert!(!mod_file.is_primary);
     assert_eq!(mod_file.size, 21477);
     assert_eq!(
         mod_file.file_name,
@@ -324,7 +324,7 @@ fn test_mod_files_json_load_2() {
           ]
         }
     "#};
-    let result: Result<ModFiles, serde_json::Error> = serde_json::from_str(&test_str);
+    let result: Result<ModFiles, serde_json::Error> = serde_json::from_str(test_str);
     assert!(result.is_ok(), "{}", result.unwrap_err());
 
     let mod_files: ModFiles = result.unwrap();

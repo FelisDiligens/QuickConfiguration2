@@ -28,7 +28,7 @@ fn test_mod_info_xml_load() {
           </Mod>
         </Mods>
     "#};
-    let result: Result<Mods, quick_xml::DeError> = xml_from_str(&test_str);
+    let result: Result<Mods, quick_xml::DeError> = xml_from_str(test_str);
     assert!(result.is_ok());
 
     let deserialized: Mods = result.unwrap();

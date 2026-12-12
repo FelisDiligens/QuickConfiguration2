@@ -71,7 +71,7 @@ fn test_xml_load() {
     <Notes></Notes>
   </Mod>
 </ManagedMods>"#;
-    let deserialized: ManagedMods = xml_from_str(&test_str).unwrap();
+    let deserialized: ManagedMods = xml_from_str(test_str).unwrap();
     println!("{:#?}", deserialized);
 }
 
