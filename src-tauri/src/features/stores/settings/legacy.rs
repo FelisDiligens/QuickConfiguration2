@@ -4,7 +4,7 @@ use std::{fs, str::FromStr};
 
 use ini::Ini;
 
-use crate::utils::ini::IniAccessors;
+use crate::utils::ini::{IniAccessors, legacy_parse_options};
 use crate::utils::paths::get_legacy_config_file_path;
 
 #[derive(strum::FromRepr, Debug, PartialEq)]
@@ -371,13 +371,7 @@ pub fn get_legacy_config() -> anyhow::Result<Option<LegacyConfig>> {
         Ok(None)
     } else {
         let contents = fs::read_to_string(&path)?;
-        let ini = Ini::load_from_str_opt(
-            &contents,
-            ini::ParseOption {
-                enabled_escape: false,
-                ..Default::default()
-            },
-        )?;
+        let ini = Ini::load_from_str_opt(&contents, legacy_parse_options())?;
         let config = LegacyConfig::read(&ini);
         Ok(Some(config))
     }

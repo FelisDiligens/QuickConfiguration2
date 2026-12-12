@@ -14,7 +14,7 @@ use tauri::async_runtime::spawn_blocking;
 use super::errors::{CommandError, CommandResult};
 use crate::features::stores::ini::{IniFile, IniFiles};
 use crate::utils::fs_util;
-use crate::utils::ini::{IniAccessors, game_parse_option};
+use crate::utils::ini::{IniAccessors, game_parse_options, game_write_options};
 use crate::utils::paths::get_resources_path;
 
 #[duplicate_item(
@@ -134,14 +134,14 @@ pub fn _ini_load(
         .tap_err(|err| log::error!("Couldn't lock mutex for {ini_prefix}Custom.ini: {err}"))?;
 
     // Read state from files
-    *main_lock = Ini::load_from_file_opt(&main_path, game_parse_option())
+    *main_lock = Ini::load_from_file_opt(&main_path, game_parse_options())
         .tap_err(|err| log::error!("Couldn't load or parse {ini_prefix}.ini: {err}"))
         .map_err(|err| match err {
             ini::Error::Parse(err) => Into::<CommandError>::into(err)
                 .with_file_name(main_path.file_name().unwrap().to_string_lossy().to_string()),
             _ => err.into(),
         })?;
-    *prefs_lock = Ini::load_from_file_opt(&prefs_path, game_parse_option())
+    *prefs_lock = Ini::load_from_file_opt(&prefs_path, game_parse_options())
         .tap_err(|err| log::error!("Couldn't load or parse {ini_prefix}Prefs.ini: {err}"))
         .map_err(|err| match err {
             ini::Error::Parse(err) => Into::<CommandError>::into(err).with_file_name(
@@ -153,7 +153,7 @@ pub fn _ini_load(
             ),
             _ => err.into(),
         })?;
-    *custom_lock = Ini::load_from_file_opt(&custom_path, game_parse_option())
+    *custom_lock = Ini::load_from_file_opt(&custom_path, game_parse_options())
         .tap_err(|err| log::error!("Couldn't load or parse {ini_prefix}Custom.ini: {err}"))
         .or_else(|err| match err {
             ini::Error::Parse(err) => Err(Into::<CommandError>::into(err).with_file_name(
@@ -217,11 +217,6 @@ pub fn _ini_save(
         .lock()
         .tap_err(|err| log::error!("Couldn't lock mutex for {ini_prefix}Custom.ini: {err}"))?;
 
-    let options = ini::WriteOption {
-        line_separator: ini::LineSeparator::CRLF,
-        ..Default::default()
-    };
-
     // Check if files are readonly, ignoring any read errors:
     let main_readonly = fs_util::is_file_readonly(&main_path)
         .tap_err(|err| log::warn!("Couldn't read readonly flag on {ini_prefix}.ini: {err}"))
@@ -254,13 +249,13 @@ pub fn _ini_save(
 
     // Write state to files:
     main_lock
-        .write_to_file_opt(&main_path, options.clone())
+        .write_to_file_opt(&main_path, game_write_options())
         .tap_err(|err| log::error!("Couldn't write to {ini_prefix}.ini: {err}"))?;
     prefs_lock
-        .write_to_file_opt(&prefs_path, options.clone())
+        .write_to_file_opt(&prefs_path, game_write_options())
         .tap_err(|err| log::error!("Couldn't write to {ini_prefix}Prefs.ini: {err}"))?;
     custom_lock
-        .write_to_file_opt(&custom_path, options.clone())
+        .write_to_file_opt(&custom_path, game_write_options())
         .tap_err(|err| log::error!("Couldn't write to {ini_prefix}Custom.ini: {err}"))?;
 
     // Preserve read-only flag if it was set before saving:

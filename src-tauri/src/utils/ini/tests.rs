@@ -3,7 +3,14 @@
 use indoc::indoc;
 use ini::Ini;
 
-use crate::utils::ini::{IniAccessors, IniWriterExt};
+use crate::utils::ini::{IniAccessors, IniWriterExt, game_parse_options, game_write_options};
+
+fn game_write_options_lf() -> ini::WriteOption {
+    ini::WriteOption {
+        line_separator: ini::LineSeparator::LF, // Needs to be LF, because comparison strings are LF
+        ..game_write_options()
+    }
+}
 
 #[test]
 fn getting_i32() {
@@ -197,10 +204,13 @@ fn setting_list() {
 #[test]
 fn case_insensitive_sections() {
     // Note: Duplicate sections behave a bit weird... `get_from` and `section` only search/return the first matching section.
-    let result = Ini::load_from_str(indoc! {"
-        [Gameplay]
-        uVATSGrenadeMineTargetingMode = 2
-    "});
+    let result = Ini::load_from_str_opt(
+        indoc! {"
+            [Gameplay]
+            uVATSGrenadeMineTargetingMode = 2
+        "},
+        game_parse_options(),
+    );
     assert!(result.is_ok(), "{}", result.unwrap_err());
 
     let conf = result.unwrap();
@@ -222,21 +232,17 @@ fn case_duplicate_sections() {
     // Expect them to be merged:
     let result = Ini::load_from_str_opt(
         indoc! {"
-        [Gameplay]
-        uVATSGrenadeMineTargetingMode = 2
+            [Gameplay]
+            uVATSGrenadeMineTargetingMode = 2
 
-        [GamePlay]
-        fFloatingQuestMarkersDistance = 100.0
-    "},
-        ini::ParseOption {
-            enabled_merge_duplicate_sections: true,
-            ..Default::default()
-        },
+            [GamePlay]
+            fFloatingQuestMarkersDistance = 100.0
+        "},
+        game_parse_options(),
     );
     assert!(result.is_ok(), "{}", result.unwrap_err());
 
     let conf = result.unwrap();
-    println!("{:?}", conf);
     assert_eq!(
         conf.i32(Some("Gameplay"), "uVATSGrenadeMineTargetingMode"),
         Some(2),
@@ -251,15 +257,18 @@ fn case_duplicate_sections() {
 
 #[test]
 fn successful_parse() {
-    let result = Ini::load_from_str(indoc! {"
-        bVal1 = 1
+    let result = Ini::load_from_str_opt(
+        indoc! {"
+            bVal1 = 1
 
-        ; This comment should be ignored
-            \t; Spaces before comments shouldn't matter
-        [Section1]
-        iVal2 = 42 ; Inline comments should also be ignored
-        sVal3 = mySecure123PasswordWith;Special#Characters
-    "});
+            ; This comment should be ignored
+                \t; Spaces before comments shouldn't matter
+            [Section1]
+            iVal2 = 42 ; Inline comments should also be ignored
+            sVal3 = mySecure123PasswordWith;Special#Characters
+        "},
+        game_parse_options(),
+    );
     assert!(result.is_ok(), "{}", result.unwrap_err());
 
     let conf = result.unwrap();
@@ -273,23 +282,23 @@ fn successful_parse() {
 
 #[test]
 fn failed_parse() {
-    let result = Ini::load_from_str(indoc! {"
-        [Section
-        = broken
-    "});
+    let result = Ini::load_from_str_opt(
+        indoc! {"
+            [Section
+            = broken
+        "},
+        game_parse_options(),
+    );
     assert!(result.is_err());
 }
 
 #[test]
-fn escape_backslashes_in_ini() {
+fn backslashes_preserved_when_escape_disabled() {
     let result = Ini::load_from_str_opt(
         indoc! {r#"
             path = C:\Users\username\Downloads
         "#},
-        ini::ParseOption {
-            enabled_escape: false,
-            ..Default::default()
-        },
+        game_parse_options(),
     );
     assert!(result.is_ok());
 
@@ -301,24 +310,35 @@ fn escape_backslashes_in_ini() {
 }
 
 #[test]
+fn saves_backslashes_without_escaping() {
+    let parsed = Ini::load_from_str_opt(
+        indoc! {r#"
+            path = C:\Users\username\Downloads
+        "#},
+        game_parse_options(),
+    );
+    assert!(parsed.is_ok());
+
+    let conf = parsed.unwrap();
+    let result = conf.write_to_string_opt(game_write_options_lf()).unwrap();
+    assert_eq!(
+        result,
+        indoc! {r#"
+            path=C:\Users\username\Downloads
+        "#},
+    );
+}
+
+#[test]
 fn loads_and_writes_game_ini() {
     let game_ini = std::fs::read_to_string("./tests/fixtures/Fallout76Prefs.ini")
         .expect("test fixture to exist and load");
-    let parsed = Ini::load_from_str_opt(
-        &game_ini,
-        ini::ParseOption {
-            enabled_escape: false,
-            ..Default::default()
-        },
-    );
+    let parsed = Ini::load_from_str_opt(&game_ini, game_parse_options());
     assert!(parsed.is_ok());
 
     let result = parsed
         .unwrap()
-        .write_to_string_opt(ini::WriteOption {
-            line_separator: ini::LineSeparator::CRLF,
-            ..Default::default()
-        })
+        .write_to_string_opt(game_write_options())
         .unwrap();
     let expected_result = std::fs::read_to_string("./tests/fixtures/Fallout76Prefs_formatted.ini")
         .expect("test fixture to exist and load");
@@ -326,19 +346,31 @@ fn loads_and_writes_game_ini() {
 }
 
 #[test]
+fn loads_and_writes_game_ini_idempotent() {
+    let formatted_game_ini =
+        std::fs::read_to_string("./tests/fixtures/Fallout76Prefs_formatted.ini")
+            .expect("test fixture to exist and load");
+    let parsed = Ini::load_from_str_opt(&formatted_game_ini, game_parse_options());
+    assert!(parsed.is_ok());
+
+    let result = parsed
+        .unwrap()
+        .write_to_string_opt(game_write_options())
+        .unwrap();
+    assert_eq!(result, formatted_game_ini);
+}
+
+#[test]
 fn preserve_comments_in_ini() {
     let parsed = Ini::load_from_str_opt(
         indoc! {r#"
-        ; header
-        [Display]
-        ; resolution comment
-        iSize W=1920 ; keep me
-        iSize H=1080
-    "#},
-        ini::ParseOption {
-            enabled_preserve_comments: true,
-            ..Default::default()
-        },
+            ; header
+            [Display]
+            ; resolution comment
+            iSize W=1920 ; keep me
+            iSize H=1080
+        "#},
+        game_parse_options(),
     );
     assert!(parsed.is_ok());
 
@@ -347,7 +379,7 @@ fn preserve_comments_in_ini() {
     conf.set_i32(Some("Display"), "iSize H", 1440);
     conf.set_f32(Some("Display"), "fDefaultWorldFOV", 100f32);
 
-    let result = conf.write_to_string().unwrap();
+    let result = conf.write_to_string_opt(game_write_options_lf()).unwrap();
     let expected_result = indoc! {r#"
         ; header
         [Display]
@@ -363,32 +395,29 @@ fn preserve_comments_in_ini() {
 fn preserve_comments_when_keys_are_removed() {
     let parsed = Ini::load_from_str_opt(
         indoc! {r#"
-        ; header a
-        [A] ; section A inline comment
-        ; comment key1
-        key1=1 ; inline comment key1
-        
-        ; header b
-        [B]
-        ; comment key2
-        key2=2 ; inline comment key2
+            ; header a
+            [A] ; section A inline comment
+            ; comment key1
+            key1=1 ; inline comment key1
+            
+            ; header b
+            [B]
+            ; comment key2
+            key2=2 ; inline comment key2
 
-        ; header c
-        [C]
-        ; comment key3
-        key3=3 ; inline comment key3
-    "#},
-        ini::ParseOption {
-            enabled_preserve_comments: true,
-            ..Default::default()
-        },
+            ; header c
+            [C]
+            ; comment key3
+            key3=3 ; inline comment key3
+        "#},
+        game_parse_options(),
     );
     assert!(parsed.is_ok());
 
     let mut conf = parsed.unwrap();
     conf.delete_from(Some("B"), "key2");
 
-    let result = conf.write_to_string().unwrap();
+    let result = conf.write_to_string_opt(game_write_options_lf()).unwrap();
     let expected_result = indoc! {r#"
         ; header a
         [A] ; section A inline comment
@@ -412,32 +441,29 @@ fn preserve_comments_when_keys_are_removed() {
 fn preserve_comments_when_sections_are_removed() {
     let parsed = Ini::load_from_str_opt(
         indoc! {r#"
-        ; header a
-        [A]
-        ; comment key1
-        key1=1 ; inline comment key1
-        
-        ; header b
-        [B]
-        ; comment key2
-        ; inline comment key2
+            ; header a
+            [A]
+            ; comment key1
+            key1=1 ; inline comment key1
+            
+            ; header b
+            [B]
+            ; comment key2
+            ; inline comment key2
 
-        ; header c
-        [C]
-        ; comment key3
-        key3=3 ; inline comment key3
-    "#},
-        ini::ParseOption {
-            enabled_preserve_comments: true,
-            ..Default::default()
-        },
+            ; header c
+            [C]
+            ; comment key3
+            key3=3 ; inline comment key3
+        "#},
+        game_parse_options(),
     );
     assert!(parsed.is_ok());
 
     let mut conf = parsed.unwrap();
     conf.delete(Some("B"));
 
-    let result = conf.write_to_string().unwrap();
+    let result = conf.write_to_string_opt(game_write_options_lf()).unwrap();
     let expected_result = indoc! {r#"
         ; header a
         [A]
@@ -460,22 +486,19 @@ fn preserve_comments_when_sections_are_removed() {
 fn preserve_trailing_comments_in_ini() {
     let parsed = Ini::load_from_str_opt(
         indoc! {r#"
-        [Display]
-        iSize W=1920
+            [Display]
+            iSize W=1920
 
-        ; trailing comment
-    "#},
-        ini::ParseOption {
-            enabled_preserve_comments: true,
-            ..Default::default()
-        },
+            ; trailing comment
+        "#},
+        game_parse_options(),
     );
     assert!(parsed.is_ok());
 
     let mut conf = parsed.unwrap();
     conf.set_i32(Some("Display"), "iSize W", 2560);
 
-    let result = conf.write_to_string().unwrap();
+    let result = conf.write_to_string_opt(game_write_options_lf()).unwrap();
     let expected_result = indoc! {r#"
         [Display]
         iSize W=2560
@@ -496,21 +519,14 @@ fn merge_duplicate_sections_preserves_comments() {
         [A] ; second header comment
         y=2
     "#};
-    let parsed = Ini::load_from_str_opt(
-        input,
-        ini::ParseOption {
-            enabled_preserve_comments: true,
-            enabled_merge_duplicate_sections: true,
-            ..Default::default()
-        },
-    );
+    let parsed = Ini::load_from_str_opt(input, game_parse_options());
     assert!(parsed.is_ok());
 
     let conf = parsed.unwrap();
     assert_eq!(conf.i32(Some("a"), "x"), Some(1));
     assert_eq!(conf.i32(Some("A"), "y"), Some(2));
 
-    let result = conf.write_to_string().unwrap();
+    let result = conf.write_to_string_opt(game_write_options_lf()).unwrap();
     let expected_result = indoc! {r#"
         ; a
         [A] ; first header comment

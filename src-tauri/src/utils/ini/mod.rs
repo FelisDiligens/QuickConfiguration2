@@ -5,14 +5,29 @@ use std::io::BufWriter;
 
 use ini::Ini;
 
-/// Parse options used when loading the game's ini files
-///
-/// Preserves comments on load (so they are written back on save) and merges
-/// sections whose headers differ only in casing (e.g. `Gameplay` / `GamePlay`).
-pub fn game_parse_option() -> ini::ParseOption {
+/// Parse options used when loading the game's ini files.
+pub fn game_parse_options() -> ini::ParseOption {
     ini::ParseOption {
+        enabled_escape: false,
         enabled_preserve_comments: true,
         enabled_merge_duplicate_sections: true,
+        ..Default::default()
+    }
+}
+
+/// Parse options used when loading legacy v1 ini files.
+pub fn legacy_parse_options() -> ini::ParseOption {
+    ini::ParseOption {
+        enabled_escape: false,
+        ..Default::default()
+    }
+}
+
+/// Write options used when saving the game's ini files.
+pub fn game_write_options() -> ini::WriteOption {
+    ini::WriteOption {
+        line_separator: ini::LineSeparator::CRLF,
+        escape_policy: ini::EscapePolicy::Nothing,
         ..Default::default()
     }
 }
