@@ -6,7 +6,20 @@ import { coverageConfigDefaults } from "vitest/config";
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "react-devtools",
+      transformIndexHtml(html) {
+        return html.replace(
+          "<!-- React Developer Tools -->",
+          process.env.TAURI_ENV_DEBUG === "true"
+            ? '<script src="http://localhost:8097"></script>'
+            : "",
+        );
+      },
+    },
+  ],
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   // prevent vite from obscuring rust errors
@@ -21,11 +34,12 @@ export default defineConfig({
   envPrefix: ["VITE_", "TAURI_"],
   build: {
     // Tauri supports es2021
-    target: process.env.TAURI_PLATFORM == "windows" ? "chrome105" : "safari13",
+    target:
+      process.env.TAURI_ENV_PLATFORM === "windows" ? "chrome105" : "safari13",
     // don't minify for debug builds
-    minify: !process.env.TAURI_DEBUG ? "esbuild" : false,
+    minify: process.env.TAURI_ENV_DEBUG !== "true" ? "esbuild" : false,
     // produce sourcemaps for debug builds
-    sourcemap: !!process.env.TAURI_DEBUG,
+    sourcemap: process.env.TAURI_ENV_DEBUG === "true",
 
     rollupOptions: {
       input: {

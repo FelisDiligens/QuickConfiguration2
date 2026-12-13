@@ -35,6 +35,28 @@ To sign a release and create a signature (`*.sig` file), run the `setup-build-en
 pnpm build
 ```
 
+### Debugging
+
+#### React Developer Tools
+
+Run the devtools externally first:
+
+```bash
+pnpm dlx react-devtools
+```
+
+You'll have to approve the electron build script once.
+
+After the devtools open, run the app in dev mode:
+
+```bash
+pnpm dev
+```
+
+The order is important, otherwise the app cannot load the JS script from port 8097.
+
+See [react.dev/learn/react-developer-tools](https://react.dev/learn/react-developer-tools)
+
 ### Testing
 
 To get test coverage (and nicer output) from the Rust side, `cargo-llvm-cov` and `cargo-nextest` is used, which is installed easily with [`binstall`](https://github.com/cargo-bins/cargo-binstall?tab=readme-ov-file#installation):
