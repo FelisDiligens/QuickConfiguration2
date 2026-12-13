@@ -28,7 +28,7 @@ export default function useTheme(): Theme {
           console.error(reason);
         });
     }
-  }, []);
+  }, [systemTheme, setSystemTheme]);
 
   return calculatedTheme;
 }

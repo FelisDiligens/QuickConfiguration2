@@ -11,11 +11,12 @@ export default function useModinfos(fetchImmediately = true) {
   const modinfos = useNexusModsStore((store) => store.modinfos);
   const modfiles = useNexusModsStore((store) => store.modfiles);
 
-  // Automatically loading mod info:
+  // Automatically loading mod info (read the load state non-reactively so this
+  // only runs on mount, not on every load state change):
   useEffect(() => {
-    if (!loadState.hasLoaded && fetchImmediately)
+    if (!nexusmodsStoreModinfoSync.getLoadState().hasLoaded && fetchImmediately)
       nexusmodsStoreModinfoSync.load().catch(console.error);
-  }, []);
+  }, [fetchImmediately]);
 
   const error = loadState.error || saveState.error;
   const isPending =

@@ -82,29 +82,32 @@ export default function FirstRunModal(props: ModalComponentProps<void, void>) {
   const isFirstRun = profiles.length == 0;
 
   const [loading, setLoading] = useState(false);
+  const [detectionStarted, setDetectionStarted] = useState(false);
   const [profile, setProfile] = useState<Profile>(
     profilesService.createProfileWithDefaults(),
   );
 
+  // Only show if no profiles available. Start the detection during render
+  // (adjust pattern) and run the async detection in the effect below:
+  if (isFirstRun && !detectionStarted) {
+    setDetectionStarted(true);
+    setLoading(true);
+  }
+
   useEffect(() => {
-    // Only show if no profiles available:
-    if (isFirstRun) {
-      // If the modal is shown, attempt to detect profile configuration:
-      setLoading(true);
-      profilesService
-        .createProfileWithAutoDetectedDefaults()
-        .then((profile) => {
-          setProfile(profile);
-          setLoading(false);
-        })
-        .catch((reason) => {
-          console.error(
-            `Error while detecting profile configuration: ${reason}`,
-          );
-          setLoading(false);
-        });
-    }
-  }, [profiles]);
+    if (!detectionStarted) return;
+    // If the modal is shown, attempt to detect profile configuration:
+    profilesService
+      .createProfileWithAutoDetectedDefaults()
+      .then((profile) => {
+        setProfile(profile);
+        setLoading(false);
+      })
+      .catch((reason) => {
+        console.error(`Error while detecting profile configuration: ${reason}`);
+        setLoading(false);
+      });
+  }, [detectionStarted]);
 
   function getStarted() {
     setProfiles([profile]);

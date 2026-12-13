@@ -68,6 +68,10 @@ export default function FileContents(props: FileContentsProps) {
     [nodes, props.maxHeight],
   );
 
+  // TanStack Virtual is on the React Compiler's known-incompatible list, but the
+  // app doesn't run the compiler at runtime; virtualization is required here for
+  // large file trees.
+  // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: nodes.length,
     getScrollElement: () => parentRef.current,

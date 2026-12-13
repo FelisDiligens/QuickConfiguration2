@@ -20,11 +20,12 @@ export default function useAccountInfo(fetchImmediately = true) {
   );
   const setAccountInfo = useNexusModsStore((store) => store.setAccountInfo);
 
-  // Automatically load account info:
+  // Automatically load account info (read the load state non-reactively so this
+  // only runs on mount, not on every load state change):
   useEffect(() => {
-    if (!loadState.hasLoaded && fetchImmediately)
+    if (!nexusmodsStoreAccountSync.getLoadState().hasLoaded && fetchImmediately)
       nexusmodsStoreAccountSync.load().catch(console.error);
-  }, []);
+  }, [fetchImmediately]);
 
   const { run: fetchAccount, ...fetchState } = useLazyAsync({
     promiseFn: async () => {

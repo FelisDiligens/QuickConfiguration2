@@ -19,24 +19,24 @@ export default function useSyncTranslation() {
   const language = useSettingsStore((s) => s.language);
   const setLanguage = useSettingsStore((s) => s.setLanguage);
 
-  function detectLanguage() {
-    let detectedLng = undefined;
-    for (const lng of navigator.languages) {
-      detectedLng = languages.find((supportedLng) =>
-        lng.startsWith(supportedLng),
-      );
-      if (detectedLng) break; // navigator.languages is ordered by preference
-    }
-    return detectedLng || "en";
-  }
-
   useEffect(() => {
     if (language === null) {
       // TODO: Get i18next-browser-languagedetector to work.
       // Until then, use `detectLanguage` to crudely use `navigator.languages` and get the next best result:
-      setLanguage(detectLanguage());
+      setLanguage(detectLanguage(languages));
     } else if (isI18nextInitialized) {
       i18n.changeLanguage(language).catch(console.error);
     }
-  }, [language, isI18nextInitialized]);
+  }, [language, isI18nextInitialized, languages, i18n, setLanguage]);
+}
+
+function detectLanguage(languages: string[]): string {
+  let detectedLng = undefined;
+  for (const lng of navigator.languages) {
+    detectedLng = languages.find((supportedLng) =>
+      lng.startsWith(supportedLng),
+    );
+    if (detectedLng) break; // navigator.languages is ordered by preference
+  }
+  return detectedLng || "en";
 }

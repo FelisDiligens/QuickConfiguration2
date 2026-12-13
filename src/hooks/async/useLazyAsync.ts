@@ -126,24 +126,24 @@ export function useLazyAsync<
 
   const [data, setData] = useState<T | undefined>(initialValue);
   const [error, setError] = useState<E | undefined>(undefined);
-  const isInitial = useRef(true);
+  const [isInitial, setIsInitial] = useState(true);
   const [isPending, setIsPending] = useState(false);
   const isPendingRef = useRef(false);
   const lastCallId = useRef(0);
 
   const status: UseLazyAsyncState<T>["status"] = useMemo(() => {
-    if (isPendingRef.current) return "pending";
+    if (isPending) return "pending";
     if (error) return "error";
-    if (data && !isInitial.current) return "success";
+    if (data && !isInitial) return "success";
     return "initial";
-  }, [data, error, isPendingRef.current, isInitial.current]);
+  }, [data, error, isPending, isInitial]);
 
   const dispatch = (args: A) => {
     const callId = ++lastCallId.current;
 
     isPendingRef.current = true;
     setIsPending(true);
-    isInitial.current = false;
+    setIsInitial(false);
     setError(undefined);
 
     promiseFn(...args)

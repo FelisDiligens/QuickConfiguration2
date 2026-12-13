@@ -43,16 +43,23 @@ function getSliderValues(
   return [roundedValue];
 }
 
-export default function Slider({ step, min, max, className, ...props }: Props) {
+export default function Slider({
+  step,
+  min,
+  max,
+  className,
+  onChange,
+  ...props
+}: Props) {
   const values = useMemo(
     () => getSliderValues(props.value, min, max, step),
-    [props.value],
+    [props.value, min, max, step],
   );
   const setValues = useCallback(
     (values: number[]) => {
-      if (props.onChange) props.onChange(values.at(0) || min);
+      if (onChange) onChange(values.at(0) || min);
     },
-    [props.onChange],
+    [onChange, min],
   );
   return (
     <Range

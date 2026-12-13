@@ -34,7 +34,7 @@ const styles = css`
   }
 `;
 
-export default function AccordionRow(props: Props) {
+export default function AccordionRow({ ref, ...props }: Props) {
   const [expanded, setExpanded] = useState(false);
   const label = useMemo(() => {
     if (expanded && props.expandedLabel) return props.expandedLabel;
@@ -63,7 +63,7 @@ export default function AccordionRow(props: Props) {
         onClick={handleClick}
         onKeyDown={handleKeyDown}
       >
-        <FlexRow center ref={props.ref}>
+        <FlexRow center ref={ref}>
           <FlexCol grow noShrink>
             <FlexRow center>{label}</FlexRow>
           </FlexCol>

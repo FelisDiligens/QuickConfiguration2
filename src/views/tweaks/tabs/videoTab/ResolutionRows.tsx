@@ -8,7 +8,7 @@ import {
   faWrench,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button, Form, ListGroup } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 
@@ -117,12 +117,18 @@ export default function ResolutionRows() {
   const { t } = useTranslation();
 
   const [displaySize, setDisplaySize] = useDisplaySize();
-  const [displaySizeOption, setDisplaySizeOption] = useState("custom");
+  const [displaySizeOption, setDisplaySizeOption] = useState(() =>
+    findMatchingResolution(displaySize),
+  );
   const [showCustom, setShowCustom] = useState(false);
 
-  useEffect(() => {
+  // Keep the selected option in sync with the display size (adjust during
+  // render instead of in an effect, so the UI never shows a stale option):
+  const [prevDisplaySize, setPrevDisplaySize] = useState(displaySize);
+  if (displaySize !== prevDisplaySize) {
+    setPrevDisplaySize(displaySize);
     setDisplaySizeOption(findMatchingResolution(displaySize));
-  }, [displaySize]);
+  }
 
   const handleDisplaySizeOptionChange = (value: string) => {
     setDisplaySizeOption(value);

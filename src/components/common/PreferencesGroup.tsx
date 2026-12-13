@@ -28,9 +28,9 @@ const CardSubtitle = styled.p`
   color: gray;
 `;
 
-export function PreferencesCard(props: Props) {
+export function PreferencesCard({ ref, ...props }: Props) {
   return (
-    <div ref={props.ref} css={css`width: 100%;`}>
+    <div ref={ref} css={css`width: 100%;`}>
       {props.title && <CardTitle>{props.title}</CardTitle>}
       {props.subtitle && <CardSubtitle>{props.subtitle}</CardSubtitle>}
       <Card
@@ -52,9 +52,9 @@ export function PreferencesCard(props: Props) {
   );
 }
 
-export default function PreferencesGroup(props: Props) {
+export default function PreferencesGroup({ ref, ...props }: Props) {
   return (
-    <div ref={props.ref} css={css`width: 100%;`}>
+    <div ref={ref} css={css`width: 100%;`}>
       {props.title && <CardTitle>{props.title}</CardTitle>}
       {props.subtitle && <CardSubtitle>{props.subtitle}</CardSubtitle>}
       <Card

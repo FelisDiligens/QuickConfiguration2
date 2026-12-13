@@ -63,10 +63,13 @@ function useModFolderRename(mod: ManagedMod) {
   const modToRename = useModsStore((store) => store.getMod(mod.key));
   const modsPath = useProfilesStore((store) => store.getModsPath());
 
-  // Reset state if another mod is passed to the hook:
-  useEffect(() => {
+  // Reset state if another mod is passed to the hook (adjust during render
+  // instead of in an effect, so the UI never shows the stale folder name):
+  const [prevModKey, setPrevModKey] = useState(mod.key);
+  if (mod.key !== prevModKey) {
+    setPrevModKey(mod.key);
     setFolderName(mod.folderName);
-  }, [mod.key]);
+  }
 
   const {
     run: rename,
@@ -95,7 +98,7 @@ function useModFolderRename(mod: ManagedMod) {
   });
 
   const debouncedRename = useDebouncedCallback(rename, 500);
-  useEffect(() => () => debouncedRename.flush(), []); // flush rename on unmount
+  useEffect(() => () => debouncedRename.flush(), [debouncedRename]); // flush rename on unmount
 
   const handleFolderRename = (folderName: string) => {
     setError(null);
@@ -589,12 +592,9 @@ export default function ModDetails() {
   const { modinfos, modfiles } = useModinfos();
 
   const mod = mods[selectedModIndex];
-  const state = useMemo(() => getModState(mod.key), [mod.key]);
-  const modinfo = useMemo(() => modinfos.get(mod), [modinfos, mod.url]);
-  const modfile = useMemo(
-    () => modfiles.get(mod),
-    [modfiles, mod.url, mod.nexusFileId],
-  );
+  const state = useMemo(() => getModState(mod.key), [mod.key, getModState]);
+  const modinfo = useMemo(() => modinfos.get(mod), [modinfos, mod]);
+  const modfile = useMemo(() => modfiles.get(mod), [modfiles, mod]);
   const modImgSrc = modinfo?.pictureUrl;
 
   return (

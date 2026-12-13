@@ -9,12 +9,10 @@ let checked = false;
 
 export function useTranslationUpdateOnStart() {
   const { t } = useTranslation();
-  const downloadTranslationsOnStart = useSettingsStore(
-    (s) => s.downloadTranslationsOnStart,
-  );
 
   useEffect(() => {
-    if (!downloadTranslationsOnStart) return;
+    // Read the setting non-reactively: the check should only run once on start.
+    if (!useSettingsStore.getState().downloadTranslationsOnStart) return;
     if (checked) return;
     checked = true;
     async function checkAndUpdate() {
@@ -32,5 +30,6 @@ export function useTranslationUpdateOnStart() {
       });
     }
     checkAndUpdate().catch(console.error);
-  }, []);
+    // `checked` guards against re-running when `t` changes (language switch).
+  }, [t]);
 }
