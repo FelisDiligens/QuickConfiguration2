@@ -12,7 +12,7 @@ export default defineConfig({
       name: "react-devtools",
       transformIndexHtml(html) {
         return html.replace(
-          "<!-- React Developer Tools -->",
+          "<!-- React Developer Tools (DO NOT REMOVE) -->",
           process.env.TAURI_ENV_DEBUG === "true"
             ? '<script src="http://localhost:8097"></script>'
             : "",
