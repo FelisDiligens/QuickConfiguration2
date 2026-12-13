@@ -42,7 +42,7 @@ const styles = (
   }
 `;
 
-export default function ButtonRow(props: Props) {
+export default function ButtonRow({ ref, ...props }: Props) {
   const variant = props.variant || "secondary";
 
   const handleClick = (ev: React.MouseEvent | React.KeyboardEvent) => {
@@ -65,7 +65,7 @@ export default function ButtonRow(props: Props) {
       onClick={handleClick}
       onKeyDown={handleKeyDown}
     >
-      <FlexRow center ref={props.ref}>
+      <FlexRow center ref={ref}>
         {props.children && (
           <FlexCol center={props.center} grow noShrink>
             <FlexRow center>{props.children}</FlexRow>

@@ -28,9 +28,15 @@ export function ModsBoundary(props: Props) {
   const { isPending, hasLoaded, error } = useSyncLoadState(modsStoreSync);
 
   useEffect(() => {
-    if (!hasLoaded && modsPath && modsPathState === "ok")
+    // Read the load state non-reactively so this doesn't re-run on every load
+    // state change, only when the mods path (check) changes:
+    if (
+      !modsStoreSync.getLoadState().hasLoaded &&
+      modsPath &&
+      modsPathState === "ok"
+    )
       modsStoreSync.load().catch(console.error);
-  }, [modsPathState]);
+  }, [modsPath, modsPathState]);
 
   if (gamePathState !== "ok" && gamePathState !== "checking") {
     return (

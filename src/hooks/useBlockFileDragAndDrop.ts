@@ -35,5 +35,5 @@ export function useBlockFileDragAndDrop() {
       window.removeEventListener("dragover", handleFileDragover);
       window.removeEventListener("drop", handleFileDrop);
     };
-  }, []);
+  }, [t]);
 }

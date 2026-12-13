@@ -16,5 +16,5 @@ export default function useShowToastOnIniSaveError() {
         "danger",
       );
     }
-  }, [saveError]);
+  }, [saveError, t]);
 }

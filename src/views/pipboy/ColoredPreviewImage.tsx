@@ -18,8 +18,10 @@ export default function ColoredPreviewImage(props: Props) {
 
   const activeTab = useAtomValue(activeTabAtom); // workaround: rerender when tab is switched
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [imgMask, setImgMask] = useState<HTMLImageElement | null>(null);
-  const [imgScreen, setImgScreen] = useState<HTMLImageElement | null>(null);
+  // The images don't need to trigger renders (only the loaded flags do), so keep
+  // them in refs, which also keeps them out of the effect's dependencies.
+  const imgMaskRef = useRef<HTMLImageElement | null>(null);
+  const imgScreenRef = useRef<HTMLImageElement | null>(null);
   const [maskLoaded, setMaskLoaded] = useState(false);
   const [screenLoaded, setScreenLoaded] = useState(false);
 
@@ -29,12 +31,12 @@ export default function ColoredPreviewImage(props: Props) {
       const imgMask = new Image();
       imgMask.onload = () => setMaskLoaded(true);
       imgMask.src = props.mask;
-      setImgMask(imgMask);
+      imgMaskRef.current = imgMask;
 
       const imgScreen = new Image();
       imgScreen.onload = () => setScreenLoaded(true);
       imgScreen.src = props.screen;
-      setImgScreen(imgScreen);
+      imgScreenRef.current = imgScreen;
     }
 
     function drawCanvas() {
@@ -42,6 +44,8 @@ export default function ColoredPreviewImage(props: Props) {
       const canvas = canvasRef.current;
       // Get canvas context:
       const context = canvas?.getContext("2d");
+      const imgScreen = imgScreenRef.current;
+      const imgMask = imgMaskRef.current;
       if (canvas && context && imgScreen && imgMask) {
         // Draw the grayscale Pip-Boy screen:
         context.drawImage(imgScreen, 0, 0);
@@ -63,7 +67,14 @@ export default function ColoredPreviewImage(props: Props) {
 
     if (!maskLoaded && !screenLoaded) loadImages();
     if (maskLoaded && screenLoaded) drawCanvas();
-  }, [props.color, maskLoaded, screenLoaded, activeTab]);
+  }, [
+    props.color,
+    props.mask,
+    props.screen,
+    maskLoaded,
+    screenLoaded,
+    activeTab,
+  ]);
 
   return (
     <>

@@ -87,7 +87,10 @@ function chain<T>(...values: (T | boolean | undefined)[]): T | undefined {
  * A flexbox utility component for convenient styling.
  * If no props are set, defaults to `<div style="display: flex">`.
  */
-export function Flex<As extends React.ElementType = "div">(props: Props<As>) {
+export function Flex<As extends React.ElementType = "div">({
+  ref,
+  ...props
+}: Props<As>) {
   const Tag = props.as || "div";
   return (
     <Tag
@@ -116,7 +119,7 @@ export function Flex<As extends React.ElementType = "div">(props: Props<As>) {
       }}
       style={props.style}
       className={props.className}
-      ref={props.ref}
+      ref={ref}
       {..._.omit(props, knownProps)}
     >
       {props.children}

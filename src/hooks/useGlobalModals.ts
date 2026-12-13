@@ -12,7 +12,7 @@ import { useProfilesStore } from "@/stores/profiles";
 import { useSettingsStore } from "@/stores/settings";
 import { useModalStore } from "@/stores/modals";
 import { formatBytes } from "@/utils";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 function useFirstRunModal() {
@@ -59,22 +59,28 @@ function useUpdateProgressModal() {
   const { t } = useTranslation();
   const loadingModalIdRef = useRef<string | undefined>(undefined);
   const errorModalIdRef = useRef<string | undefined>(undefined);
+  // The subscription below must not re-subscribe on every render, so use the
+  // latest `t` through a ref instead of adding it to the dependencies.
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  });
 
-  const closeLoadingModal = () => {
+  const closeLoadingModal = useCallback(() => {
     const id = loadingModalIdRef.current;
     if (id) {
       useModalStore.getState().closeById(id);
       loadingModalIdRef.current = undefined;
     }
-  };
+  }, []);
 
-  const closeErrorModal = () => {
+  const closeErrorModal = useCallback(() => {
     const id = errorModalIdRef.current;
     if (id) {
       useModalStore.getState().closeById(id);
       errorModalIdRef.current = undefined;
     }
-  };
+  }, []);
 
   // React to update progress:
   useEffect(
@@ -86,7 +92,7 @@ function useUpdateProgressModal() {
         if (isPending) {
           closeErrorModal();
           const data: LoadingModalData = {
-            label: t("updates.download.text", {
+            label: tRef.current("updates.download.text", {
               downloaded: formatBytes(downloadedBytes || 0),
               total: formatBytes(contentLength || 0),
             }),
@@ -108,7 +114,7 @@ function useUpdateProgressModal() {
           closeErrorModal();
         }
       }),
-    [],
+    [closeLoadingModal, closeErrorModal],
   );
 }
 

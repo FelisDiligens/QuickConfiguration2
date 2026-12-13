@@ -1,6 +1,6 @@
 import { EventCallback, EventName, UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 const appWindow = getCurrentWebviewWindow();
 
@@ -19,20 +19,26 @@ export default function useListen<T>(
   event: EventName | SpectaEvent<T>,
   handler: EventCallback<T>,
 ) {
-  const isEventName = typeof event === "string";
-  const listen = isEventName
-    ? (handler: EventCallback<T>) =>
-        appWindow.listen(event as EventName, handler)
-    : (handler: EventCallback<T>) => (event as SpectaEvent<T>).listen(handler);
-  const name = isEventName ? (event as string) : (event as SpectaEvent<T>).name;
+  // Always call the latest handler without re-subscribing on every render.
+  const handlerRef = useRef(handler);
+  useEffect(() => {
+    handlerRef.current = handler;
+  });
 
   useEffect(() => {
-    const unlistenPromise = listen(handler).catch((reason) => {
-      console.error(`[useListen] Listening to "${name}" failed: ${reason}`);
-      throw reason;
-    });
+    const isEventName = typeof event === "string";
+    const name = isEventName ? event : event.name;
+    const listen: (cb: EventCallback<T>) => Promise<UnlistenFn> = isEventName
+      ? (cb) => appWindow.listen(event as EventName, cb)
+      : (cb) => event.listen(cb);
+    const unlistenPromise = listen((ev) => handlerRef.current(ev)).catch(
+      (reason) => {
+        console.error(`[useListen] Listening to "${name}" failed: ${reason}`);
+        throw reason;
+      },
+    );
     return () => {
       unlistenPromise.then((unlisten) => unlisten()).catch(console.error);
     };
-  }, []);
+  }, [event]);
 }

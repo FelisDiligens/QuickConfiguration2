@@ -16,6 +16,11 @@ interface Props {
 export default function WhatsNew(props: Props) {
   const { t } = useTranslation();
   const wnContent = useRef<HTMLDivElement | null>(null);
+  // Fetch only once on mount; use the latest `t` through a ref for the error text.
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  });
 
   useEffect(() => {
     // Fetch "What's new" markdown content and render it into `wnContent` ref:
@@ -55,7 +60,9 @@ export default function WhatsNew(props: Props) {
         wnContent.current.innerHTML = ""; // Clear contents
         // Append a paragraph with error text:
         const p = document.createElement("p");
-        p.appendChild(document.createTextNode(t("errors.whatsNewFetchFailed")));
+        p.appendChild(
+          document.createTextNode(tRef.current("errors.whatsNewFetchFailed")),
+        );
         p.appendChild(document.createElement("br"));
         p.appendChild(document.createTextNode(`${reason}`));
         wnContent.current.appendChild(p);

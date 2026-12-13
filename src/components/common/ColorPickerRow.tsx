@@ -1,7 +1,7 @@
 import { css } from "@emotion/react";
 import { faBrush } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, InputGroup, OverlayTrigger, Popover } from "react-bootstrap";
 import { HexColorInput, HexColorPicker } from "react-colorful";
 import { useTranslation } from "react-i18next";
@@ -43,38 +43,38 @@ function ColorPicker(props: {
   const popoverRef = useRef<HTMLDivElement>(null);
   const pickButtonRef = useRef<HTMLButtonElement>(null);
 
-  function handleClick(ev: React.MouseEvent | MouseEvent) {
-    if (show && popoverRef.current && pickButtonRef.current) {
-      if (
-        !popoverRef.current.contains(ev.target as Node | null) &&
-        !pickButtonRef.current.contains(ev.target as Node | null)
-      ) {
+  const handleClick = useCallback(
+    (ev: React.MouseEvent | MouseEvent) => {
+      if (show && popoverRef.current && pickButtonRef.current) {
+        if (
+          !popoverRef.current.contains(ev.target as Node | null) &&
+          !pickButtonRef.current.contains(ev.target as Node | null)
+        ) {
+          setShow(false);
+        }
+      }
+    },
+    [show],
+  );
+
+  const handleKeyDown = useCallback(
+    (ev: React.KeyboardEvent | KeyboardEvent) => {
+      if (ev.key === "Escape") {
         setShow(false);
       }
-    }
-  }
-
-  function handleKeyDown(ev: React.KeyboardEvent | KeyboardEvent) {
-    if (ev.key === "Escape") {
-      setShow(false);
-    }
-  }
-
-  function registerEvents() {
-    document.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("mousedown", handleClick);
-  }
-
-  function removeEvents() {
-    document.removeEventListener("keydown", handleKeyDown);
-    document.removeEventListener("mousedown", handleClick);
-  }
+    },
+    [],
+  );
 
   useEffect(() => {
-    if (show) registerEvents();
-    else removeEvents();
-    return removeEvents;
-  }, [show]);
+    if (!show) return;
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleClick);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleClick);
+    };
+  }, [show, handleClick, handleKeyDown]);
 
   return (
     <>

@@ -9,12 +9,10 @@ let checked = false;
 
 export function useUpdateCheckOnStart() {
   const { t } = useTranslation();
-  const checkForUpdatesOnStart = useSettingsStore(
-    (s) => s.checkForUpdatesOnStart,
-  );
 
   useEffect(() => {
-    if (!checkForUpdatesOnStart) return;
+    // Read the setting non-reactively: the check should only run once on start.
+    if (!useSettingsStore.getState().checkForUpdatesOnStart) return;
     if (checked) return;
     checked = true;
     async function checkForUpdates() {
@@ -30,5 +28,6 @@ export function useUpdateCheckOnStart() {
       }
     }
     checkForUpdates().catch(console.error);
-  }, []);
+    // `checked` guards against re-running when `t` changes (language switch).
+  }, [t]);
 }

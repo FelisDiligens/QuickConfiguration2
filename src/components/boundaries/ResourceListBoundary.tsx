@@ -21,7 +21,9 @@ export function ResourceListBoundary(props: Props) {
     resourceListStoreSync,
   );
   useEffect(() => {
-    if (!hasLoaded) resourceListStoreSync.load().catch(console.error);
+    // Read the load state non-reactively so this only runs on mount:
+    if (!resourceListStoreSync.getLoadState().hasLoaded)
+      resourceListStoreSync.load().catch(console.error);
   }, []);
   if (error) {
     return (

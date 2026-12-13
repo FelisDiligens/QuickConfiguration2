@@ -59,26 +59,33 @@ export default function ModTable() {
   });
 
   const [focusedModKey, setFocusedModKey] = useState<string | undefined>();
-  const [pendingFocusModKey, setPendingFocusModKey] = useState<
-    string | undefined
+  // A pending DOM focus request. A fresh object per request, so the effect below
+  // re-runs even when the same mod is moved repeatedly:
+  const [pendingFocus, setPendingFocus] = useState<
+    { key: string } | undefined
   >();
   const [announcement, setAnnouncement] = useState("");
 
-  const focusModKey = (modKey: string) => {
-    setFocusedModKey(modKey);
+  const focusRow = useCallback((modKey: string) => {
     const row = Array.from(
       dndParentRef.current?.querySelectorAll<HTMLTableRowElement>(
         "tr[data-mod-key]",
       ) ?? [],
     ).find((row) => row.dataset.modKey === modKey);
     row?.focus({ preventScroll: true });
+  }, []);
+
+  const focusModKey = (modKey: string) => {
+    setFocusedModKey(modKey);
+    focusRow(modKey);
   };
 
+  // Apply a pending DOM focus once the row has (re-)rendered. Focusing is a side
+  // effect, so this belongs in an effect — and it sets no state:
   useEffect(() => {
-    if (!pendingFocusModKey) return;
-    setPendingFocusModKey(undefined);
-    focusModKey(pendingFocusModKey);
-  }, [pendingFocusModKey, mods]);
+    if (!pendingFocus) return;
+    focusRow(pendingFocus.key);
+  }, [pendingFocus, focusRow]);
 
   const rovingModKey =
     focusedModKey && filteredMods.some((mod) => mod.key === focusedModKey)
@@ -126,7 +133,8 @@ export default function ModTable() {
         }),
       );
     }
-    setPendingFocusModKey(mod.key);
+    setFocusedModKey(mod.key);
+    setPendingFocus({ key: mod.key });
   };
 
   const handleTabKeyDown = (
