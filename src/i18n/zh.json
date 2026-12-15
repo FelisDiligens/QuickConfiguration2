@@ -1,0 +1,1195 @@
+{
+  "common": {
+    "yes": "是",
+    "no": "否",
+    "ok": "确定",
+    "abort": "中止",
+    "cancel": "取消",
+    "autoDetect": "自动检测",
+    "autoDetectPathButton": "尝试自动检测",
+    "unknown": "未知",
+    "loading": "加载中……",
+    "loading-ini": "正在加载 ini 文件……",
+    "error": "错误",
+    "saveButton": "保存",
+    "resetButton": "重置",
+    "pickColorButton": "选取",
+    "chooseFileButton": "选择文件",
+    "chooseFolderButton": "选择文件夹",
+    "unnamedProfile": "未命名",
+    "noContent": "暂无内容",
+    "reload": "重新加载",
+    "success": "成功",
+    "showMore": "显示更多",
+    "showLess": "收起",
+    "mod_one": "MOD",
+    "mod_other": "MOD",
+    "version": "版本",
+    "aVersion": "版本 {{version}}"
+  },
+  "errors": {
+    "anErrorOccurred": "发生错误",
+    "anUnexpectedErrorOccurred": "发生了意外错误。",
+    "iniNotFound": {
+      "title": "无法加载 *.ini 文件。",
+      "text": [
+        "<p>*.ini 文件是否缺失？我们来排查一下：</p>",
+        "<ul>",
+        "<li><b>先启动一次游戏。</b>游戏会自动创建缺失的 *.ini 文件。</li>",
+        "<li>检查 <code>C:\\\\Users\\\\[你的用户名]\\\\Documents\\\\My Games\\\\Fallout 76\\\\</code> 中是否存在 *.ini 文件，文件名应为 <code>Fallout76.ini</code> 与 <code>Fallout76Prefs.ini</code>，或 <code>Project76.ini</code> 与 <code>Project76Prefs.ini</code>。</li>",
+        "<li>检查你的<a>配置文件设置</a>，尤其是高级选项部分，确认 *.ini 路径与前缀填写正确。</li>",
+        "</ul>"
+      ],
+      "createIniButton": "用内置模板创建 ini 文件"
+    },
+    "iniParseError": {
+      "title": "某个 *.ini 文件包含无效语法，无法解析。",
+      "text": [
+        "<p>ini 文件是否已损坏或被手动改过？可以试试下面几种做法：</p>",
+        "<ul>",
+        "<li>打开提示的 ini 文件，如果你知道怎么改就手动修正，或者</li>",
+        "<li><b>启动游戏</b>并改动几项设置，或者</li>",
+        "<li>删除 <code>C:\\\\Users\\\\[你的用户名]\\\\Documents\\\\My Games\\\\Fallout 76\\\\</code> 里的 *.ini 文件，然后<b>启动游戏</b>。这会把所有设置恢复为默认值。</li>",
+        "</ul>"
+      ]
+    },
+    "iniSaveFailed": "无法保存 ini 文件",
+    "path": {
+      "goToProfiles": "前往配置文件页面，在高级选项中修改路径。",
+      "ini": {
+        "notSet": "当前配置文件尚未设置 *.ini 上级路径。",
+        "invalid": "*.ini 上级路径含有非法字符：{{path}}",
+        "missing": "*.ini 文件夹不存在：{{path}}",
+        "description": "*.ini 文件保存着你的全部游戏设置。路径无效时既无法读取也无法保存，因此本页不可用。",
+        "instructions": [
+          "<p>解决办法：</p>",
+          "<ul>",
+          "<li>进入<a>配置文件页面</a>，点击当前配置文件的<b>编辑配置文件</b>按钮。</li>",
+          "<li>展开<b>高级选项</b>部分。</li>",
+          "<li>在 <b>*.ini 上级路径</b> 中填写有效的文件夹路径，或点击旁边的<b>重置</b>按钮自动检测正确路径。</li>",
+          "<li>点击窗口底部的<b>保存</b>。</li>",
+          "</ul>"
+        ]
+      },
+      "mods": {
+        "notSet": "当前配置文件尚未设置 MOD 路径。",
+        "invalid": "MOD 路径含有非法字符：{{path}}",
+        "missing": "MOD 文件夹不存在：{{path}}",
+        "description": "MOD 路径决定本程序把已安装 MOD 的文件存放到哪里。路径无效时无法安装任何 MOD，因此本页不可用。",
+        "instructions": [
+          "<p>解决办法：</p>",
+          "<ul>",
+          "<li>进入<a>配置文件页面</a>，点击当前配置文件的<b>编辑配置文件</b>按钮。</li>",
+          "<li>展开<b>高级选项</b>部分。</li>",
+          "<li>在 <b>MOD 路径</b> 中填写有效的文件夹路径，或点击旁边的<b>重置</b>按钮恢复默认路径。</li>",
+          "<li>点击窗口底部的<b>保存</b>。</li>",
+          "</ul>"
+        ]
+      },
+      "game": {
+        "notSet": "当前配置文件尚未设置游戏安装路径。",
+        "invalid": "游戏安装路径含有非法字符：{{path}}",
+        "missing": "游戏安装文件夹不存在：{{path}}",
+        "notGame": "所填的游戏安装路径并不是有效的《辐射76》安装目录：{{path}}",
+        "description": "游戏安装路径决定本程序把 MOD 文件部署到哪里。路径无效时无法安装任何 MOD，因此本页不可用。",
+        "instructions": [
+          "<p>解决办法：</p>",
+          "<ul>",
+          "<li>进入<a>配置文件页面</a>，点击当前配置文件的<b>编辑配置文件</b>按钮。</li>",
+          "<li>在<b>游戏路径</b>中填写有效的文件夹路径，或点击旁边的<b>自动检测</b>按钮自动找出正确路径。</li>",
+          "<li>点击窗口底部的<b>保存</b>。</li>",
+          "</ul>"
+        ]
+      }
+    },
+    "routeNotFound": "路由 <code>{{route}}</code> 不存在。",
+    "gamePathNotSet": "当前配置文件尚未设置游戏路径。",
+    "iniPathNotSet": "当前配置文件尚未设置 ini 文件路径。",
+    "whatsNewFetchFailed": "无法获取“新特性”内容。",
+    "profileNotSet": "未选择配置文件，或无法读取当前配置文件。",
+    "launchGameFailed": "启动游戏失败：{{error}}",
+    "settingsLoadFailed": "无法读取本程序的设置。",
+    "profilesLoadFailed": "无法读取本程序的配置文件列表。",
+    "dndWarning": {
+      "title": "无法拖放",
+      "text": "只能把文件拖进“拖放窗口”。请点击上方工具栏的“安装 MOD”，再选择“显示拖放窗口”。"
+    },
+    "7zNotFound": {
+      "windows": "没有找到 7z，请确认本程序已正确安装。",
+      "linux": "没有找到 7z，请手动解压压缩包，或从软件源安装 7z。"
+    },
+    "rarNotSupported": {
+      "windows": "无法解压 RAR 压缩包。请手动解压，或从 7zip.org 安装 7-Zip（也可使用 WinRAR），然后重启本程序。",
+      "linux": "无法解压 RAR 压缩包。请手动解压，或从软件源安装 unrar，然后重启本程序。"
+    }
+  },
+  "navigation": {
+    "quickConfiguration": "快速配置",
+    "playButton": "开始游戏",
+    "browseButton": "浏览",
+    "browse": {
+      "gameInstallationFolder": "游戏安装文件夹",
+      "gameConfigurationFolder": "游戏配置文件夹",
+      "appInstallationFolder": "程序安装文件夹",
+      "appConfigurationFolder": "程序配置文件夹",
+      "appTranslationsFolder": "程序语言包文件夹",
+      "steamScreenshotsFolder": "Steam 截图文件夹",
+      "gamePhotosFolder": "游戏照片文件夹",
+      "editIniFile": "编辑 {{file}}"
+    },
+    "homePage": "首页",
+    "tweaksPage": "微调",
+    "pipboyPage": "哔哔小子",
+    "modsPage": "MOD",
+    "galleryPage": "相册",
+    "settingsPage": "设置",
+    "nexusmodsPage": "NexusMods",
+    "selectedProfile": "当前配置文件：",
+    "noProfile": "无配置文件",
+    "expandNavigation": "展开导航面板",
+    "collapseNavigation": "折叠导航面板"
+  },
+  "home": {
+    "title": "欢迎使用快速配置",
+    "subtitle": "本程序可以修改多项游戏设置，并安装 MOD。",
+    "version": "版本",
+    "prerelease": "预览版",
+    "serverStatus": {
+      "label": "服务器状态",
+      "refresh": "点击刷新",
+      "loading": "加载中……",
+      "error": "加载时出错"
+    },
+    "author": "作者",
+    "translationAuthor": "中文翻译",
+    "whatsNew": "新特性",
+    "goBack": "返回",
+    "links": {
+      "title": "网页链接",
+      "nexusmods": "NexusMods",
+      "github": "GitHub",
+      "wiki": "Wiki 与教程",
+      "bugs": "问题反馈",
+      "bethesdaNetStatus": "Bethesda.net 状态页",
+      "nukesAndDragonsBuildPlanner": "N&D 配卡模拟器",
+      "nukacrypt": "NukaCrypt",
+      "map76": "Map76",
+      "xTranslator": "xTranslator"
+    },
+    "update": {
+      "button": "立即更新！",
+      "text": "发现新版本：{{version}}",
+      "link": "或者手动下载并安装……"
+    }
+  },
+  "tweaks": {
+    "title": "微调",
+    "general": {
+      "title": "通用",
+      "loadingGroup": "加载",
+      "skipIntroVideos": "跳过开场动画",
+      "skipStartupSplash": "跳过启动时的新闻弹窗",
+      "skipStartupSplashSubtitle": "开启后，游戏启动时就不会再拿新闻烦你了。",
+      "fasterFadeIn": "加快读档后的淡入",
+      "fasterFadeInSubtitle": "进入世界或快速旅行后，游戏会播放一段黑屏淡入动画并禁止移动，此项可加快该动画。",
+      "gameplayGroup": "玩法",
+      "corpseHighlighting": "高亮尸体",
+      "corpseHighlightingSubtitle": "击杀敌人后，尸体会保持高亮直到被搜刮。",
+      "corpseHighlightingOptions": {
+        "disabled": "关闭",
+        "clearOnInspect": "查看后取消",
+        "clearOnRemove": "移除后取消"
+      },
+      "showBackpack": "显示背包",
+      "showThrowingArc": "显示投掷轨迹",
+      "showThrowingArcSubtitle": "投掷武器时显示抛物线轨迹。",
+      "rejectSharedPerks": "拒绝他人共享的能力卡",
+      "vatsGrenadeMineTargetingMode": "手雷/地雷瞄准模式",
+      "vatsGrenadeMineTargetingModeOptions": {
+        "none": "无",
+        "onlyMyOwn": "仅自己的",
+        "all": "全部"
+      },
+      "askOpenPerkCardPacks": "打开能力卡包前确认",
+      "quickHealStimpakPriority": "快捷治疗针剂优先级",
+      "quickHealStimpakPriorityOptions": {
+        "useWeakestFirst": "优先用最弱的",
+        "useStrongestFirst": "优先用最强的"
+      },
+      "dialogueGroup": "对话",
+      "showGeneralSubtitles": "显示通用字幕",
+      "showDialogueSubtitles": "显示对话字幕",
+      "showDialogueHistory": "显示对话历史",
+      "historySize": "历史行数",
+      "historySizeSubtitle": "显示的行数",
+      "hudGroup": "HUD",
+      "hudOpacity": "HUD 不透明度",
+      "activeEffectsOnHud": "在 HUD 显示生效中的效果",
+      "activeEffectsOnHudOptions": {
+        "disabled": "关闭",
+        "detrimental": "仅负面效果",
+        "all": "全部效果"
+      },
+      "showCrosshair": "显示准星",
+      "showMapRegionNames": "显示地图区域名称标记",
+      "showMapRegionNamesSubtitle": "在地图完全缩小时显示区域名称。",
+      "enablePowerArmorHud": "启用动力装甲 HUD",
+      "enablePublicTeamNotifications": "启用公开队伍通知",
+      "showFloatingDamageNumbers": "显示漂浮伤害数字",
+      "showOtherPlayersNames": "显示其他玩家的名字",
+      "showOtherPlayersPings": "显示其他玩家的标记点",
+      "showCompass": "显示罗盘",
+      "advancedModDescriptions": "进阶模组说明",
+      "autoScrollPipboyItemStats": "自动滚动哔哔小子物品属性",
+      "showCAMPWeather": "显示营地天气",
+      "floatingQuestMarkersGroup": "漂浮任务标记",
+      "floatingQuestMarkersDistance": "绘制距离",
+      "showFloatingQuestMarkers": "显示漂浮任务标记",
+      "showFloatingQuestText": "显示漂浮任务文字",
+      "itemScrappingGroup": "物品拆解",
+      "askScrapLegendary": "传奇物品拆解确认",
+      "askScrapLegendarySubtitle": "拆解传奇物品前弹出确认提示。",
+      "askScrapFavorite": "收藏物品拆解确认",
+      "askScrapFavoriteSubtitle": "拆解收藏物品前弹出确认提示。",
+      "askScrapPremium": "付费物品拆解确认",
+      "askScrapPremiumSubtitle": "拆解付费物品前弹出确认提示。",
+      "lockedItemsGroup": "上锁物品",
+      "allowLockedConsumableUse": "允许使用上锁的消耗品",
+      "allowLockedConsumableUseSubtitle": "允许食用上锁的食物、药品和设计图物品。",
+      "allowLockedMaterialsUse": "允许使用上锁的材料",
+      "allowLockedMaterialsUseSubtitle": "允许将上锁的材料用于制造与维修。",
+      "allowLockedStashTransfers": "允许转移上锁的仓库物品",
+      "allowLockedStashTransfersSubtitle": "允许在玩家仓库与背包之间转移上锁的物品。",
+      "questsGroup": "任务",
+      "enableQuestTrackNotification": "启动非激活任务时显示通知",
+      "autoTrackMainQuest": "主线任务启动后设为激活",
+      "autoTrackSideQuest": "支线任务启动后设为激活",
+      "autoTrackMiscQuest": "杂项任务启动后设为激活",
+      "autoTrackEventQuest": "活动任务启动后设为激活",
+      "autoTrackDailyQuest": "日常任务启动后设为激活"
+    },
+    "video": {
+      "title": "画面",
+      "displayGroup": "显示",
+      "displayMode": "显示模式",
+      "displayModeOptions": {
+        "fullscreen": "全屏",
+        "windowed": "窗口化",
+        "borderlessWindowed": "无边框窗口",
+        "borderlessFullscreen": "无边框窗口（全屏）"
+      },
+      "displayModeTip": {
+        "list": [
+          "<li><b>全屏</b>：真正的全屏模式（性能最佳）</li>",
+          "<li><b>窗口化</b>：以带边框（即窗口装饰）的窗口启动游戏。</li>",
+          "<li><b>无边框窗口</b>：Alt+Tab 切换顺畅无感，但请确保分辨率与显示器分辨率一致。（默认）</li>",
+          "<li><b>无边框窗口（全屏）</b>：与“无边框窗口”相同，但窗口会拉伸至铺满屏幕。若分辨率低于显示器，画面会因使用邻近采样放大而显得粗糙。</li>"
+        ]
+      },
+      "resolution": "分辨率",
+      "customResolution": "自定义分辨率",
+      "customResolutionOption": "自定义",
+      "customResolutionButton": "显示自定义分辨率",
+      "autoDetectResolutionButton": "自动检测分辨率",
+      "vsync": "垂直同步（帧率上限）",
+      "topMostWindow": "窗口置顶",
+      "fixHudAspectRatio": "修复 5:4 与 4:3 比例下的 HUD",
+      "graphicsGroup": "图像",
+      "graphicsQualityPreset": "预设",
+      "graphicsQualityPresetSubtitle": "整体质量",
+      "graphicsQualityPresetOptions": {
+        "custom": "自定义",
+        "low": "低",
+        "medium": "中",
+        "high": "高",
+        "ultra": "极高"
+      },
+      "enableAntiAliasing": "启用抗锯齿",
+      "enableAntiAliasingSubtitle": "TAA（时域抗锯齿）",
+      "anisotropicFiltering": "各向异性过滤",
+      "anisotropicFilteringOptions": {
+        "0x": "无",
+        "2x": "2x",
+        "4x": "4x",
+        "8x": "8x",
+        "16x": "16x（默认）"
+      },
+      "texturesGroup": "纹理",
+      "textureQualityPreset": "纹理质量预设",
+      "textureQualityPresetOptions": {
+        "custom": "自定义",
+        "low": "低",
+        "medium": "中",
+        "high": "高",
+        "ultra": "极高"
+      },
+      "waterGroup": "水体",
+      "waterDisplacement": "位移",
+      "waterDisplacementSubtitle": "涟漪与波浪效果",
+      "waterShadowFilter": "阴影滤镜",
+      "waterShadowFilterOptions": {
+        "low": "低",
+        "medium": "中",
+        "high": "高"
+      },
+      "waterSSRFix": "修复水面全黑或不可见",
+      "waterSSRFixSubtitle": "此项会修正无效配置，恢复水面显示。",
+      "waterSSRFixTip": [
+        "<p>有时关闭屏幕空间反射会导致水面变成全黑、乳白，甚至完全不可见。</p>",
+        "<p><code>Fallout76Prefs.ini</code>：</p>",
+        "<ul>",
+        "<li>修复黑色水面：<code>[Water]bUseWaterHiRes=1</code></li>",
+        "<li>修复（远处）不可见水面：<code>[Water]bUseWaterReflections=1</code></li>",
+        "<li>",
+        "修复不可见水面：",
+        "<ul>",
+        "<li><code>[Display]fBlendSplitDirShadow=48.0000</code>（原值 <= 1 时）</li>",
+        "<li><code>[Display]iMaxFocusShadows=4</code>（原值 <= 1 时）</li>",
+        "<li><code>[Display]uWaterShadowFilter=3</code>（若尚未等于 3）</li>",
+        "</ul>",
+        "</li>",
+        "</ul>"
+      ],
+      "lightingGroup": "光照",
+      "volumetricLighting": "体积光",
+      "volumetricLightingSubtitle": "也就是俗称的“上帝射线”。",
+      "volumetricLightingQuality": "体积光质量",
+      "volumetricLightingQualityOptions": {
+        "low": "低",
+        "medium": "中",
+        "high": "高"
+      },
+      "postProcessingGroup": "后处理",
+      "depthOfField": "景深",
+      "depthOfFieldStrength": "景深强度",
+      "radialBlur": "径向模糊",
+      "radialBlurSubtitle": "玩家受伤或潜入水下时模糊屏幕。",
+      "lensFlare": "镜头光晕",
+      "ambientOcclusion": "环境光遮蔽（SSAO）",
+      "ambientOcclusionSubtitle": "在物体周围伪造阴影",
+      "reflections": "反射（SSR）",
+      "reflectionsSubtitle": "水面与光亮物体上的反射。",
+      "effectsGroup": "特效",
+      "enableGore": "血腥效果",
+      "enableGoreSubtitle": "射击敌人时的血雾粒子效果",
+      "enableBloodSplatter": "HUD 上的血渍",
+      "enableMuzzleFlashes": "显示枪口火焰特效",
+      "enableWeaponImpactEffects": "显示非爆炸武器的命中特效",
+      "enableIntenseWeatherEffects": "显示强烈天气特效",
+      "shadowsGroup": "阴影",
+      "shadowQualityPreset": "质量预设",
+      "shadowQualityPresetOptions": {
+        "custom": "自定义",
+        "low": "低",
+        "medium": "中",
+        "high": "高",
+        "ultra": "极高"
+      },
+      "shadowMapResolution": "贴图分辨率",
+      "shadowMapResolutionSubtitle": "正方形边长（像素）",
+      "shadowMapResolutionOptions": {
+        "512": "512px（土豆级）",
+        "1024": "1024px（低）",
+        "2048": "2048px（高，默认）",
+        "4096": "4096px（极高）",
+        "8192": "8192px（疯狂）"
+      },
+      "shadowBlurriness": "模糊度",
+      "shadowBlurrinesSubtitle": "隐藏阴影的锯齿",
+      "shadowBlurrinessOptions": {
+        "0": "0（不模糊）",
+        "1": "1（更锐利，能看到像素）",
+        "2": "2（较少模糊）",
+        "3": "3（模糊，默认）"
+      },
+      "shadowFadeDistance": "淡出距离",
+      "lodFadeDistanceGroup": "LOD",
+      "lodFadeDistanceGroupSubtitle": "淡出距离",
+      "lodFadeDistanceObjects": "场景物体",
+      "lodFadeDistanceItems": "物品",
+      "lodFadeDistanceActors": "角色",
+      "grassGroup": "草地",
+      "enableGrass": "草地",
+      "grassFadeDistance": "淡出距离",
+      "taaSharpeningGroup": "TAA 锐化",
+      "taaSharpeningGroupSubtitle": "这两项调得太高会导致闪烁和各种诡异的画面瑕疵",
+      "taaSharpeningPostOverlay": "后期叠加",
+      "taaSharpeningPostSharpen": "后期锐化"
+    },
+    "audio": {
+      "title": "声音",
+      "volume": "音量",
+      "volumeMaster": "主音量",
+      "volumeChat": "语音聊天音量",
+      "volumeMenuMusic": "菜单音乐",
+      "volumeWorldRadios": "世界电台",
+      "volumeVoice": "人声",
+      "volumeMusic": "音乐",
+      "volumeEffects": "音效",
+      "volumeFootsteps": "脚步声",
+      "volumePipboyRadio": "哔哔小子电台",
+      "audio": "音频",
+      "enableAudio": "启用音频",
+      "playMusicInMainMenu": "主菜单播放音乐",
+      "voice": "语音",
+      "voiceChatMode": "语音聊天模式",
+      "voiceChatModeAuto": "自动",
+      "voiceChatModeArea": "区域",
+      "voiceChatModeTeam": "队伍",
+      "voiceChatModeNone": "关闭",
+      "enablePushToTalk": "启用按键说话"
+    },
+    "controls": {
+      "title": "操作",
+      "mouse": "鼠标",
+      "horizontalSensitivity": "水平灵敏度",
+      "verticalSensitivity": "垂直灵敏度",
+      "invertYAxis": "反转 Y 轴",
+      "invertXAxis": "反转 X 轴",
+      "toggleAim": "切换式瞄准",
+      "gamepad": "手柄",
+      "gamepadRumble": "震动",
+      "aimAssist": "辅助瞄准",
+      "enableGamepad": "启用手柄",
+      "enableGamepadSubtitle": "插入手柄时若想继续用键鼠，请关闭此项"
+    },
+    "camera": {
+      "title": "镜头",
+      "fieldOfView": "视野范围（FOV）",
+      "viewmodelFov": "第一人称武器 FOV",
+      "accessibility": "辅助功能",
+      "enableCameraShaking": "启用镜头震动",
+      "cameraDistance": "镜头距离",
+      "cameraDistanceSubtitle": "第三人称视角下",
+      "cameraMinimumDistance": "最小距离",
+      "cameraMinimumDistanceSubtitle": "拉近时",
+      "cameraMaximumDistance": "最大距离",
+      "cameraMaximumDistanceSubtitle": "拉远时",
+      "cameraZoomOutDistance": "拉远距离",
+      "cameraZoomOutDistanceSubtitle": "俯视地面时",
+      "photomode": "拍照模式",
+      "movementSpeed": "移动速度",
+      "rotationSpeed": "旋转速度",
+      "photomodeRangeLimit": "范围限制",
+      "freeCam": "自由镜头（建造模式）",
+      "startInFreeCam": "直接进入自由镜头",
+      "freeCamStartAtLastLocation": "从上次的位置开始",
+      "freeCamControlsHoldToggle": "手柄长按切换"
+    },
+    "accessibility": {
+      "title": "辅助功能",
+      "enableSpeechToText": "启用语音转文字",
+      "messageWindowFadeTime": "消息窗口淡出时间",
+      "messageWindowFadeTimeSubtitle": "单位：秒",
+      "messageWindowFadeAmount": "消息窗口可见度",
+      "messageWindowFadeAmountSubtitle": "淡出后的不透明度",
+      "singleButtonNotificationCancel": "单键取消通知",
+      "enableScreenNarration": "启用屏幕朗读",
+      "screenNarrationVoice": "屏幕朗读声音",
+      "screenNarrationVoiceType": "音色 {{num}}",
+      "showAccessibilityScreenOnStart": "（重新）在启动时显示首次辅助功能设置页",
+      "alternativeNoteView": "备选笔记视图",
+      "alternativeNoteViewSubtitle": "阅读笔记时可按 V 切换备选视图。",
+      "altNoteViewLargeText": "使用更大字号",
+      "altNoteViewTextColor": "文字颜色",
+      "altNoteViewBackgroundColor": "背景颜色"
+    }
+  },
+  "pipboy": {
+    "title": "哔哔小子外观",
+    "pipboy": "哔哔小子",
+    "quickboy": "快速小子",
+    "powerArmor": "动力装甲",
+    "pipboyColor": "哔哔小子颜色",
+    "quickboyColor": "快速小子颜色",
+    "powerArmorColor": "动力装甲颜色",
+    "preview": "预览",
+    "previewSubtitle": "预览只是近似效果，<br>游戏内的实际表现可能与此不完全一致。",
+    "colorPicker": "取色器",
+    "presets": "预设",
+    "presetsSubtitle": "点击色球即可应用。",
+    "presetColors": {
+      "fo3": {
+        "name": "首都废土绿",
+        "description": "《辐射3》默认颜色"
+      },
+      "fonv": {
+        "name": "莫哈维废土琥珀",
+        "description": "《辐射：新维加斯》默认颜色"
+      },
+      "fo3blue": {
+        "name": "经典蓝",
+        "description": "出自《辐射3》"
+      },
+      "fo3white": {
+        "name": "经典白",
+        "description": "出自《辐射3》"
+      },
+      "fo4": {
+        "name": "联邦绿",
+        "description": "《辐射4》默认颜色"
+      },
+      "fo76": {
+        "name": "阿帕拉契亚绿",
+        "description": "《辐射76》默认颜色"
+      },
+      "fo76quickboy": {
+        "name": "快速小子默认色",
+        "description": "默认颜色"
+      },
+      "fo76pa": {
+        "name": "动力装甲默认色",
+        "description": "默认颜色"
+      },
+      "radiantWhite": {
+        "name": "闪耀白",
+        "description": "自定义颜色"
+      },
+      "calmingLavender": {
+        "name": "宁静薰衣草",
+        "description": "自定义颜色"
+      },
+      "lushTato": {
+        "name": "青翠土豆",
+        "description": "自定义颜色"
+      }
+    },
+    "mode": "模式",
+    "usePipboy": "使用哔哔小子",
+    "useQuickboy": "使用快速小子",
+    "resolution": "分辨率",
+    "resolutionSubtitle": "以下设置同时影响哔哔小子和快速小子。",
+    "setRecommendedResolution": "设为推荐分辨率",
+    "resetToDefault": "恢复默认"
+  },
+  "mods": {
+    "title": "MOD",
+    "errors": {
+      "unsetModsPath": "未设置 MOD 路径。",
+      "unsetGamePath": "未设置游戏路径。",
+      "unsetModsPathOrGamePath": "未设置 MOD 路径或游戏路径。",
+      "unsetIniPathOrIniPrefix": "未设置 ini 路径或 ini 前缀。"
+    },
+    "modOrderTab": {
+      "title": "MOD 顺序",
+      "toolbar": {
+        "installMod": "安装 MOD",
+        "installFromFile": "从文件安装",
+        "installFromFolder": "从文件夹安装",
+        "more": "更多",
+        "importInstalledArchives": "导入已安装的压缩包",
+        "showConflictingFiles": "显示冲突文件",
+        "openDragAndDropWindow": "显示拖放窗口",
+        "deployMods": "部署 MOD",
+        "disableMods": "停用 MOD",
+        "enableMods": "启用 MOD",
+        "nexusMods": "NexusMods 集成",
+        "checkForUpdates": "检查更新",
+        "downloadModInfo": "下载 MOD 信息与缩略图",
+        "endorseAllMods": "一键认可全部 MOD",
+        "archive2": "Archive2",
+        "openArchive2": "打开 Archive2",
+        "exploreBa2Archive": "浏览 *.ba2 压缩包",
+        "extractBa2Archive": "解包 *.ba2 压缩包到……",
+        "createBa2Archive": "新建 *.ba2 压缩包",
+        "displayInfoAboutBa2Archive": "显示 *.ba2 压缩包信息",
+        "autoPackIntoArchives": "从文件夹生成 *.ba2 压缩包",
+        "wikiAndGuides": "Wiki 与教程"
+      },
+      "searchForMod": "搜索 MOD……",
+      "table": {
+        "header": {
+          "modName": "MOD 名称与信息",
+          "version": "版本",
+          "status": "状态",
+          "rootFolder": "安装到",
+          "endorsement": "认可",
+          "actions": "操作"
+        },
+        "rows": {
+          "byAuthor": "作者：{{author}}",
+          "enabled": "已启用",
+          "disabled": "已停用",
+          "endorsed": "已认可",
+          "abstained": "弃权",
+          "undecided": "未决定",
+          "deleteButton": "删除",
+          "updateButton": "更新",
+          "status": {
+            "enabled": "已启用",
+            "disabled": "已停用",
+            "redeployPending": "待重新部署",
+            "deployPending": "待部署",
+            "removePending": "待移除"
+          }
+        },
+        "aria": {
+          "modMovedUp": "已将 {{title}} 上移到第 {{position}} 位",
+          "modMovedDown": "已将 {{title}} 下移到第 {{position}} 位"
+        }
+      },
+      "detailsPane": {
+        "enableThisMod": "启用此 MOD",
+        "expandSidePanel": "展开侧边面板",
+        "collapseSidePanel": "折叠侧边面板",
+        "endorse": "认可此 MOD",
+        "abstain": "对此 MOD 弃权",
+        "endorsedText": "你已认可此 MOD。",
+        "abstainedText": "你对此 MOD 投了弃权。",
+        "undecidedText": "你尚未认可此 MOD。",
+        "detailsGroup": "详情",
+        "modName": "MOD 名称",
+        "installedVersion": "已安装版本",
+        "webpageUrl": "网页地址（URL）",
+        "openLinkInBrowser": "在浏览器中打开链接",
+        "notes": "备注",
+        "installationGroup": "安装",
+        "installInto": "安装到……",
+        "selectFolder": "选择文件夹",
+        "resetPath": "重置路径",
+        "modFolderName": "MOD 文件夹名",
+        "openModFolder": "打开 MOD 文件夹",
+        "nexusmodsGroup": "NexusMods",
+        "latestVersion": "最新版本",
+        "latestFileVersion": "最新文件版本",
+        "setLatestVersion": "设为最新版本",
+        "fileId": "文件 ID",
+        "untrackFile": "取消跟踪",
+        "author": "作者",
+        "downloadModInfo": "下载 MOD 信息",
+        "trackFile": "跟踪文件",
+        "renameFailed": "无法重命名文件夹：{{error}}"
+      },
+      "statusbar": {
+        "deploymentNecessary": "需要部署",
+        "modsEnabled": "已启用全部 MOD",
+        "modsDisabled": "已停用全部 MOD",
+        "modsInstalled_zero": "未安装 MOD",
+        "modsInstalled_one": "已安装 {{count}} 个 MOD",
+        "modsInstalled_other": "已安装 {{count}} 个 MOD",
+        "modsEnabled_zero": "未启用 MOD",
+        "modsEnabled_one": "已启用 {{count}} 个 MOD",
+        "modsEnabled_other": "已启用 {{count}} 个 MOD"
+      },
+      "modals": {
+        "deleteModTitle": "删除 MOD？",
+        "deleteModText": "确定要删除 {{mod}} 吗？",
+        "importModal": {
+          "title": "导入已安装的压缩包",
+          "description": "将一个或多个尚未跟踪的 *.ba2 压缩包作为新 MOD 导入。",
+          "modName": "MOD 名称",
+          "selectArchives": "选择要加入该 MOD 的压缩包",
+          "importButton": "导入",
+          "noArchives": "未找到压缩包"
+        },
+        "conflictsModal": {
+          "title": "冲突",
+          "noConflictsFound": "未发现冲突。",
+          "conflictText_zero": "{{lowerMod}} 覆盖了 {{upperMod}} 的 0 个文件：",
+          "conflictText_one": "{{lowerMod}} 覆盖了 {{upperMod}} 的 1 个文件：",
+          "conflictText_other": "{{lowerMod}} 覆盖了 {{upperMod}} 的 {{count}} 个文件："
+        },
+        "installationModal": {
+          "title": "安装或更新 MOD",
+          "newMod": "新建 MOD",
+          "updateMod": "更新现有 MOD",
+          "pickMod": "选择一个 MOD……",
+          "mod_one": "MOD",
+          "mod_other": "MOD",
+          "allMods_one": "MOD",
+          "allMods_other": "全部 MOD",
+          "matchingMod_one": "匹配的 MOD",
+          "matchingMod_other": "匹配的 MOD",
+          "detailsGroup": "详情",
+          "modName": "MOD 名称",
+          "version": "版本",
+          "url": "URL",
+          "installationGroup": "安装",
+          "installInto": "安装到",
+          "modFolderName": "MOD 文件夹名",
+          "selectFolder": "选择文件夹",
+          "fileContents": "文件夹内容",
+          "installButton": "安装",
+          "cancelButton": "取消",
+          "warnings": {
+            "emptyFolder": "MOD 文件夹为空。",
+            "noModFilesFound": "该文件夹中没有典型的 MOD 文件。",
+            "wrongFolderForArchives": "压缩包（BA2 文件）的根目录不对，它们应部署到“Data”。",
+            "wrongFolderForStrings": "字符串文件（STRINGS、DLSTRINGS、ILSTRINGS）的根目录不对，它们应部署到“Data/Strings”。",
+            "wrongFolderForDlls": "库文件（DLL 文件）的根目录不对，它们应部署到“.”。",
+            "multipleBa2Archives": "在子目录中发现多个 *.ba2 压缩包，应把它们放入 Data 文件夹。",
+            "unpackedFiles": "发现通常应打包进 BA2 压缩版的文件夹，请用 Archive2 将其打包成一个或多个 BA2 文件。",
+            "fixButton": "修复"
+          },
+          "instructionsText": "确认以下选项都设置正确，然后点击下方“安装”。",
+          "readmeCardHeader": "安装说明",
+          "readmeCardText": "发现了文本文件，其中可能包含该 MOD 的安装说明。点击下方文件阅读：",
+          "fileSelectionText": "选择要安装的文件："
+        },
+        "archive2": {
+          "infoTitle": "*.ba2 压缩包信息",
+          "createTitle": "新建 *.ba2 压缩包",
+          "createArchivePath": "压缩包路径",
+          "sourceFolderPath": "打包以下文件……",
+          "destinationFolderPath": "压缩包输出到……",
+          "createButton": "创建",
+          "extractTitle": "解包 *.ba2 压缩包",
+          "extractArchivePath": "压缩包路径",
+          "extractToFolderPath": "解压到……",
+          "extractButton": "解压",
+          "autoPackTitle": "从文件夹新建 *.ba2 压缩包",
+          "autoPackDescription": "自动识别文件夹中的文件并生成多种类型的 BA2 压缩包。该功能不一定每次都能正确工作。",
+          "autoPackButton": "打包",
+          "filePath": "文件路径",
+          "fileSize": "文件大小",
+          "format": "格式",
+          "compression": "压缩方式",
+          "numOfFiles": "文件数量",
+          "formatOptions": {
+            "General": "General",
+            "DDS": "DDS",
+            "XBoxDDS": "XBoxDDS",
+            "GNF": "GNF"
+          },
+          "compressionOptions": {
+            "Default": "默认",
+            "XBox": "XBox",
+            "None": "无"
+          },
+          "error": {
+            "archive2RequirementsNotMet": [
+              "Archive2 返回错误：<i>{{errorMessage}}</i><br/>",
+              "很可能是未安装 Visual C++ Redistributable for Visual Studio 2012 Update 4。",
+              "请从微软下载 <a>vcredist_x86.exe 和 vcredist_x64.exe</a> 并安装，然后重试。"
+            ],
+            "wineNotFound": "未安装 Wine。请用系统的包管理器安装 Wine，例如在 Ubuntu 上执行：<code>{{command}}</code>。<br />然后重试。",
+            "wineMonoNotInstalled": "未安装 Wine Mono。请针对你安装的 Wine 版本下载 <a>{{fileName}}</a>，然后在终端运行 <code>{{command}}</code>，选择下载好的 <code>{{fileExtension}}</code> 包安装 Wine Mono，再重试。",
+            "archive2NotFound": "找不到 Archive2。文件 <code>{{archive2File}}</code> 必须与程序主文件（<code>{{programFile}}</code>）放在同一目录，请确认程序安装完整。"
+          }
+        },
+        "loggedOutModal": {
+          "title": "未登录",
+          "message": "你尚未登录 Nexus Mods 账号，请<a>登录</a>后使用此功能。"
+        },
+        "outdatedModsModal": {
+          "title": "MOD 有可用更新",
+          "modsOutdated": "有 {{count}} 个 MOD 不是最新版本：",
+          "tableHeaderMod": "MOD",
+          "tableHeaderCurrentVersion": "当前版本",
+          "tableHeaderLatestVersion": "最新版本",
+          "tableHeaderActions": "操作",
+          "updateButton": "更新",
+          "allUpToDate": "所有 MOD 均为最新版本。"
+        },
+        "chooseCDNModal": {
+          "title": "选择 NexusMods CDN 链接",
+          "description": "选择一个 CDN 服务器来下载该 MOD。",
+          "pickButton": "选择",
+          "cancelButton": "取消"
+        },
+        "trackModFileModal": {
+          "title": "跟踪文件",
+          "question": "你从 NexusMods 下载的是哪个文件？",
+          "trackButton": "跟踪"
+        },
+        "pickModFileModal": {
+          "title": "下载 MOD 文件",
+          "question": "你想下载“{{modTitle}}”的哪个文件？",
+          "downloadButton": "下载"
+        },
+        "modFileModals": {
+          "noFiles": "未找到该 MOD 的文件。",
+          "categories": {
+            "main": "主文件",
+            "update": "更新",
+            "optional": "可选文件",
+            "miscellaneous": "其他",
+            "oldVersion": "旧版文件",
+            "archived": "已归档文件",
+            "other": "其他文件"
+          },
+          "tableHeaderFile": "文件",
+          "tableHeaderVersion": "文件版本",
+          "tableHeaderUploaded": "上传日期",
+          "tableHeaderSize": "文件大小",
+          "tableHeaderActions": "操作",
+          "primaryFile": "主文件"
+        }
+      },
+      "progress": {
+        "deploying": {
+          "deploying": "正在部署 MOD",
+          "modXofY": "正在部署第 {{count}}/{{total}} 个 MOD：{{name}}",
+          "fileXofY": "正在复制第 {{count}}/{{total}} 个文件：{{name}}"
+        },
+        "requestingCdnLinks": "正在向 NexusMods 请求下载链接",
+        "downloadingMod": "正在下载 MOD",
+        "downloadingModWithProgress": "正在下载 MOD：{{downloaded}} / {{total}}（{{percent}}%）",
+        "copyingFile": "正在复制文件",
+        "copyingFiles": "正在复制文件",
+        "copyingFolderContents": "正在复制文件夹内容",
+        "installingMod": "正在安装 MOD",
+        "cleaningUp": "正在清理",
+        "deletingMod": "正在删除 MOD",
+        "extractingArchive": "正在解压……",
+        "creatingArchive": "正在创建……",
+        "autoPackingArchives": "正在创建压缩包……",
+        "retrievingInfoForMods": "正在获取 MOD 信息",
+        "retrievingInfoForModXofY": "正在获取第 {{currentMod}}/{{totalMods}} 个 MOD 的信息：{{modTitle}}",
+        "endorsingMods": "正在认可 MOD",
+        "endorsingModXofY": "正在认可第 {{currentMod}}/{{totalMods}} 个 MOD：{{modTitle}}",
+        "retrievingModInfo": "正在获取 MOD 信息",
+        "listingModFiles": "正在列出 MOD 文件",
+        "endorsingMod": "正在认可 MOD",
+        "abstainingFromEndorsingMod": "正在对 MOD 投弃权",
+        "comparingModStatusText": "正在比对第 {{comparedMods}}/{{totalMods}} 个 MOD：{{modTitle}}",
+        "removingModStatusText": "正在移除第 {{removedMods}}/{{totalMods}} 个 MOD：{{modTitle}}，第 {{removedFiles}}/{{totalFiles}} 个文件：{{fileName}}",
+        "modNotFound": "未找到 MOD",
+        "checkingForConflicts": "正在检查冲突"
+      },
+      "toasts": {
+        "savingFailed": "无法保存 MOD 元数据",
+        "modInstalled": "MOD 已安装",
+        "modInstallFailed": "MOD 安装失败",
+        "modDeleted": "MOD 已删除",
+        "modDeletedFailed": "MOD 删除失败",
+        "modsDeployed": "MOD 已部署",
+        "modsDeployedText_one": "已部署 {{count}} 个 MOD，用时 {{duration}}",
+        "modsDeployedText_other": "已部署 {{count}} 个 MOD，用时 {{duration}}",
+        "modsDeployedText_zero": "没有 MOD 被部署，用时 {{duration}}",
+        "modsRemoved": "MOD 已移除",
+        "modsRemovedText_one": "已移除 {{count}} 个 MOD，用时 {{duration}}",
+        "modsRemovedText_other": "已移除 {{count}} 个 MOD，用时 {{duration}}",
+        "modsRemovedText_zero": "没有 MOD 被移除，用时 {{duration}}",
+        "modsRemovalFailed": "MOD 移除失败",
+        "archive2Created": "压缩包已创建",
+        "archive2Extracted": "压缩包已解包",
+        "archive2AutoPacked": "压缩包已创建",
+        "infoRetrieved": "信息已获取",
+        "infoRetrievedWithCount": "信息已获取，数量：{{count}}",
+        "noModsToRetrieveInfo": "尚未安装 MOD，因此没有更新可检查，也没有信息可获取",
+        "modsEndorsed": "MOD 已认可，数量：{{count}}",
+        "fileTracked": "文件已跟踪",
+        "openingFilesPage": "正在浏览器中打开 NexusMods 的文件页面"
+      }
+    },
+    "resourceListTab": {
+      "title": "资源列表",
+      "toolbar": {
+        "addArchiveName": "添加压缩包名",
+        "addUnlisted": "添加未列出的压缩包",
+        "removeUnavailable": "移除不存在的压缩包",
+        "removeGameArchives": "移除游戏自带压缩包"
+      },
+      "table": {
+        "header": {
+          "archiveName": "压缩包名",
+          "modName": "MOD 名称",
+          "fileSize": "文件大小",
+          "exists": "是否存在？",
+          "actions": "操作"
+        },
+        "rows": {
+          "existsYes": "存在",
+          "existsNo": "不存在",
+          "removeButton": "移除"
+        }
+      },
+      "modals": {
+        "removeArchiveTitle": "从列表移除压缩包？",
+        "removeArchiveText": "确定要把 {{archive}} 从列表中移除吗？这不会删除 Data 文件夹里的压缩包本体。",
+        "addArchiveTitle": "添加压缩包到列表"
+      },
+      "toasts": {
+        "loadingFailed": "无法读取资源列表",
+        "savingFailed": "无法保存资源列表",
+        "removedNonExistantArchives": "已把不存在的压缩包全部移出列表",
+        "removedNonExistantArchivesText_one": "已从列表移除 {{count}} 个不存在的压缩包",
+        "removedNonExistantArchivesText_other": "已从列表移除 {{count}} 个不存在的压缩包",
+        "removedNonExistantArchivesText_zero": "没有不存在的压缩包被移除",
+        "addedUnlistedArchives": "已把 Data 文件夹中未列出的压缩包全部加入列表",
+        "addedUnlistedArchivesText_one": "已向列表添加 {{count}} 个压缩包",
+        "addedUnlistedArchivesText_other": "已向列表添加 {{count}} 个压缩包",
+        "addedUnlistedArchivesText_zero": "没有压缩包被添加",
+        "removedGameArchives": "已把属于游戏本体的压缩包全部移出列表",
+        "removedGameArchivesText_one": "已从列表移除 {{count}} 个游戏压缩包",
+        "removedGameArchivesText_other": "已从列表移除 {{count}} 个游戏压缩包",
+        "removedGameArchivesText_zero": "没有游戏压缩包被移除"
+      }
+    },
+    "settingsTab": {
+      "title": "设置",
+      "interfaceGroup": "界面",
+      "nexusmodsGroup": "NexusMods 集成",
+      "downloadsFolder": "下载文件夹",
+      "associateNxmUrl": "用本程序打开“Mod Manager Download”链接",
+      "associateNxmUrlSubtitle": "这会将本程序注册为 nxm:// 链接的处理程序。",
+      "showNexusModsTitle": "如有则显示来自 NexusMods 的 MOD 标题",
+      "showNexusModsTitleSubtitle": "不勾选时，仅按你自己填写的标题显示。",
+      "noteDeployMods": "<b>注意</b>：部分设置需重新部署 MOD 后才生效。",
+      "copyMethodGroup": "如何复制文件？",
+      "makeHardLinksOption": "创建硬链接",
+      "makeHardLinksOptionSubtitle": "推荐，可节省磁盘空间，仅当 MOD 与游戏在同一磁盘时有效",
+      "makeSymlinksOption": "创建符号链接",
+      "makeSymlinksOptionSubtitle": "在 Windows 上需要管理员权限",
+      "copyFilesOption": "复制文件",
+      "copyFilesOptionSubtitle": "最稳定，部署失败时请用此项",
+      "deploymentBehavior": "部署行为",
+      "resourceListOption": "应使用哪个资源列表？",
+      "default": "默认",
+      "sResourceIndexFileListSubtitle": "如果配音语言意外变成英语，改用此项可能会有帮助。",
+      "keepConfigFiles": "保留配置文件",
+      "keepConfigFilesSubtitle": "不覆盖已有的配置文件（{{extensions}}），也不会删除它们。",
+      "compareFiles": "复制前比较文件",
+      "compareFilesSubtitle": "可避免不必要的复制，加快 MOD 部署。",
+      "compareFilesAuto": "自动",
+      "compareFilesAlways": "总是",
+      "compareFilesNever": "从不",
+      "resourceInsertionPosition": "部署时把 *.ba2 压缩包放在资源列表的什么位置？",
+      "resourceInsertionPositionAppend": "列表末尾（追加）",
+      "resourceInsertionPositionPrepend": "列表开头（插入）"
+    },
+    "resourceList": {
+      "loadFailed": "无法读取资源列表"
+    },
+    "migration": {
+      "title": "迁移 MOD",
+      "description": "发现了旧版快速配置留下的 MOD 文件。要继续使用 MOD 管理器，你需要决定如何处理它们。你也可以直接忽略并切换页面，目前尚未改动任何文件。",
+      "migrationState": "迁移状态：",
+      "warning": "以下操作是永久性的，无法撤销。",
+      "decideWhatToDo": "决定如何处理",
+      "migrateOldModsButton": "把旧 MOD 迁移到 v2 新格式",
+      "deleteOldModsButton": "删除旧 MOD，重新开始",
+      "migrateModal": {
+        "title": "确定要迁移旧 MOD 吗？",
+        "description": "MOD 将迁移到新格式：",
+        "bundledArchives": "“捆绑式 BA2 压缩包”将被删除，改为为每个 MOD 单独打包。",
+        "separateArchives": "“独立 BA2 压缩包”如有需要会被打包，已冻结的压缩包会直接复用。",
+        "looseFiles": "“散装文件”将原样使用。",
+        "archive2Note": "迁移过程中可能会调用 Archive2 创建压缩包，请确保硬盘有足够的剩余空间。",
+        "cannotBeUndone": "此操作无法撤销。"
+      },
+      "deleteModal": {
+        "title": "确定要删除旧 MOD 吗？",
+        "description": "所有旧 MOD 都会被删除，包括：",
+        "bundledArchivesDetail": "已部署的“捆绑式 BA2 压缩包”，即所有以“Bundled - ...”开头的 *.ba2 压缩包。",
+        "deployedFiles": "全部旧的已部署 MOD 文件。",
+        "folders": "“Mods”文件夹和“FrozenData”文件夹。",
+        "cannotBeUndone": "此操作无法撤销。"
+      }
+    },
+    "progress": {
+      "migration": {
+        "migratingMods": "正在迁移 MOD……",
+        "removingBundledArchives": "正在移除捆绑压缩包……",
+        "removingMod": "正在移除第 {{count}}/{{total}} 个 MOD：“{{modTitle}}”……",
+        "migratingMod": "正在迁移第 {{count}}/{{total}} 个 MOD：“{{modTitle}}”……",
+        "cleanup": "正在清理……"
+      },
+      "deletion": {
+        "removingMods": "正在移除 MOD……",
+        "removingBundledArchives": "正在移除捆绑压缩包……",
+        "removingMod": "正在移除第 {{count}}/{{total}} 个 MOD：“{{modTitle}}”……",
+        "cleanup": "正在清理……"
+      }
+    }
+  },
+  "gallery": {
+    "title": "相册",
+    "noImagesFound": "未找到图片",
+    "toolbar": {
+      "deleteScreenshot": "删除截图",
+      "openScreenshot": "打开截图",
+      "openContainingFolder": "打开截图所在文件夹",
+      "zoomIn": "放大",
+      "zoomOut": "缩小"
+    },
+    "deleteScreenshot": {
+      "title": "删除截图？",
+      "text": "确定要删除 {{path}} 吗？此操作无法撤销。"
+    }
+  },
+  "nexusmods": {
+    "title": "NexusMods 集成",
+    "profile": {
+      "membership": "会员等级",
+      "userId": "用户 ID",
+      "hourlyRateLimit": {
+        "title": "每小时请求额度",
+        "text": "本小时剩余 {{count}} 次，{{reset, datetime}} 重置。"
+      },
+      "dailyRateLimit": {
+        "title": "每日请求额度",
+        "text": "今天剩余 {{count}} 次，{{reset, datetime}} 重置。"
+      },
+      "updateProfile": "更新账户信息",
+      "logout": "退出登录"
+    },
+    "login": {
+      "notLoggedIn": "尚未登录。",
+      "apiKey": "API 密钥",
+      "tryApiKeyLink": "登录失败？试试改为填写 API 密钥。",
+      "howToUseApiKeyLink": "如何用 API 密钥登录？",
+      "loginWithApiKey": "用 API 密钥登录",
+      "login": "登录"
+    },
+    "loginModal": {
+      "title": "使用 NexusMods 登录",
+      "subtitle": "正在等待授权……",
+      "text": "浏览器打开后，请点击“Authorise”完成登录。",
+      "abort": "中止"
+    }
+  },
+  "settings": {
+    "title": "程序设置",
+    "localization": {
+      "title": "语言",
+      "language": "语言",
+      "downloadTranslationsButton": "下载并更新语言包",
+      "reloadTranslationsButton": "从磁盘重新加载语言包",
+      "createTemplateButton": "以当前语言包创建新模板",
+      "templateCreated": "已创建模板文件：{{file}}",
+      "templateCreationFailed": "创建模板文件失败：{{reason}}",
+      "loadingTranslations": "正在加载语言包……",
+      "downloadingTranslations": "正在下载语言包……",
+      "couldNotLoadTranslation": "无法加载语言包 {{file}}："
+    },
+    "theme": {
+      "title": "主题",
+      "light": "浅色",
+      "dark": "深色",
+      "system": "跟随系统"
+    },
+    "appearance": {
+      "title": "外观",
+      "useGameCursor": "使用游戏内鼠标指针"
+    },
+    "behavior": {
+      "title": "行为",
+      "quitOnGameLaunch": "启动游戏后关闭本程序",
+      "quitOnGameLaunchSubtitle": "仅在通过本程序启动游戏时生效",
+      "fetchServerStatusOnStart": "启动时获取服务器状态",
+      "fetchServerStatusOnStartSubtitle": "会连接 status.bethesda.net 与 api.locize.app 以显示状态",
+      "checkForUpdates": "启动时检查更新",
+      "checkForUpdatesSubtitle": "会连接 github.com 检查是否有新版本",
+      "downloadTranslations": "启动时下载新语言包",
+      "downloadTranslationsSubtitle": "会连接 github.com 检查并下载新的语言包"
+    },
+    "ini": {
+      "title": "INI 文件",
+      "readonly": "将 ini 文件设为只读",
+      "readonlySubtitle": "启用后，游戏可能无法保存你的设置。",
+      "bypassReadonly": "保存时绕过只读状态",
+      "bypassReadonlySubtitle": "关闭后，若 ini 文件被设为只读，本程序可能无法写入。"
+    },
+    "updates": {
+      "title": "更新",
+      "updateAvailable": "有可用更新",
+      "checkFailed": "无法检查更新",
+      "checkButton": "检查更新",
+      "downloadAndInstall": "立即下载并安装"
+    },
+    "debug": {
+      "title": "调试",
+      "openLogButton": "打开日志文件"
+    },
+    "profiles": {
+      "title": "配置文件",
+      "subtitle": "在找配置文件设置？（游戏路径、游戏版本等）",
+      "goToProfiles": "前往配置文件页面"
+    },
+    "migrationInfo": "你在 v{{fromVersion}} 的设置已于 {{date, datetime}} 完成迁移。",
+    "dismissMigrationInfo": "知道了"
+  },
+  "profiles": {
+    "title": "配置文件",
+    "moveUpButton": "上移",
+    "moveDownButton": "下移",
+    "addButton": "添加配置文件",
+    "editButton": "编辑配置文件",
+    "deleteButton": "删除配置文件",
+    "confirmDeleteModal": {
+      "title": "删除配置文件“{{profile}}”？",
+      "text": "你即将删除“{{profile}}”。\\n确定吗？"
+    },
+    "noProfileFound": "未找到配置文件",
+    "editProfile": "编辑配置文件",
+    "profileName": "配置文件名称",
+    "advancedOptions": "高级选项",
+    "gameEdition": {
+      "title": "游戏版本",
+      "subtitle": "你是在哪里购买的游戏？",
+      "steam": "Steam",
+      "steamPTS": "Steam（PTS 测试分支）",
+      "xbox": "Xbox",
+      "other": "其他渠道"
+    },
+    "gamePath": {
+      "title": "游戏路径",
+      "subtitle": "需要给游戏装 MOD 时必须设置。",
+      "clickForTip": "如果找不到游戏路径，请点击这里。"
+    },
+    "modsPath": {
+      "title": "MOD 路径",
+      "subtitle": "MOD 文件存放在哪里？"
+    },
+    "configFiles": {
+      "title": "配置文件",
+      "subtitle": "不确定请不要修改。",
+      "iniPrefix": "*.ini 前缀",
+      "iniParentPath": "*.ini 上级路径"
+    },
+    "launchOptions": {
+      "title": "启动选项",
+      "subtitle": "通过本程序启动游戏时使用。",
+      "launchWithLauncher": "经由 Steam / Xbox 启动（推荐）",
+      "runExecutableDirectly": "直接运行可执行文件",
+      "executableFile": "可执行文件",
+      "parameters": "启动参数",
+      "launchUrl": "启动 URL"
+    },
+    "autoDetectGamePathModal": {
+      "title": "自动检测游戏安装路径",
+      "text": "找到以下游戏路径：",
+      "selectGamePath": "选择游戏路径",
+      "noPathsFound": "未找到路径",
+      "selectButton": "选择",
+      "closeButton": "关闭"
+    }
+  },
+  "welcome": {
+    "title": "欢迎！",
+    "subtitle": "嗨，看起来你是第一次启动本程序！",
+    "quote": {
+      "text": "我知道你忙，所以不占用你太多时间。\\n我只需要核对几项信息，就这样！",
+      "rep": "— Vault-Tec 代表，2077 年 10 月"
+    },
+    "getStarted": "开始使用"
+  },
+  "updates": {
+    "toasts": {
+      "updateAvailable": "有可用更新",
+      "updateAvailableText": "可更新至 {{version}}，前往设置页下载并安装。",
+      "translationsDownloaded": "语言包已下载",
+      "translationsDownloadedText_one": "已下载 {{count}} 个文件：{{files}}",
+      "translationsDownloadedText_other": "已下载 {{count}} 个文件：{{files}}",
+      "noTranslationsDownloaded": "未找到语言包"
+    },
+    "download": {
+      "text": "已下载 {{downloaded}} / {{total}}……"
+    }
+  },
+  "prereleaseModal": {
+    "title": "预览版本",
+    "text": "你当前运行的是预览版本（<code>{{version}}</code>），可能存在缺陷或其他问题。如果你有空，请到 GitHub 或 NexusMods 反馈问题与建议。谢谢！"
+  },
+  "dragAndDropWindow": {
+    "title": "拖放窗口",
+    "dragAndDropFilesHere": "把文件拖到这里"
+  },
+  "errorBoundary": {
+    "titleOops": "哎呀！",
+    "tryAgainButton": "重试",
+    "openLogButton": "打开日志文件"
+  }
+}
