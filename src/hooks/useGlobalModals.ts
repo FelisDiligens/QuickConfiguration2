@@ -8,12 +8,12 @@ import PrereleaseModal from "@/components/modals/PrereleaseModal";
 import { useAsync } from "@/hooks/async";
 import { openModal } from "@/hooks/useModal";
 import { updaterService } from "@/services/updater";
+import { useModalStore } from "@/stores/modals";
 import { useProfilesStore } from "@/stores/profiles";
 import { useSettingsStore } from "@/stores/settings";
-import { useModalStore } from "@/stores/modals";
 import { formatBytes } from "@/utils";
+import { t } from "i18next";
 import { useCallback, useEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
 
 function useFirstRunModal() {
   const profiles = useProfilesStore((store) => store.profiles);
@@ -56,15 +56,8 @@ function usePrereleaseModal() {
 }
 
 function useUpdateProgressModal() {
-  const { t } = useTranslation();
   const loadingModalIdRef = useRef<string | undefined>(undefined);
   const errorModalIdRef = useRef<string | undefined>(undefined);
-  // The subscription below must not re-subscribe on every render, so use the
-  // latest `t` through a ref instead of adding it to the dependencies.
-  const tRef = useRef(t);
-  useEffect(() => {
-    tRef.current = t;
-  });
 
   const closeLoadingModal = useCallback(() => {
     const id = loadingModalIdRef.current;
@@ -92,7 +85,7 @@ function useUpdateProgressModal() {
         if (isPending) {
           closeErrorModal();
           const data: LoadingModalData = {
-            label: tRef.current("updates.download.text", {
+            label: t("updates.download.text", {
               downloaded: formatBytes(downloadedBytes || 0),
               total: formatBytes(contentLength || 0),
             }),

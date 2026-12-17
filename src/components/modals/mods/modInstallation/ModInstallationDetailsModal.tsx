@@ -12,7 +12,7 @@ import { useAsync } from "@/hooks/async";
 import { ModalComponentProps } from "@/stores/modals";
 import { useModsStore } from "@/stores/mods";
 import { useProfilesStore } from "@/stores/profiles";
-import { animationsEnabled, pathJoinSync } from "@/utils";
+import { animationsEnabled, pathJoinSync, shallowEquals } from "@/utils";
 import { parseNexusModsUrl } from "@/utils/nexusmods";
 import { css } from "@emotion/react";
 import {
@@ -278,11 +278,7 @@ export default function ModInstallationDetailsModal(
   // Set values when props change (adjust during render instead of in an
   // effect, so the UI never shows stale values):
   const [prevData, setPrevData] = useState(props.data);
-  if (
-    prevData.mod !== props.data.mod ||
-    prevData.updateModKey !== props.data.updateModKey ||
-    prevData.fileContents !== props.data.fileContents
-  ) {
+  if (!shallowEquals(prevData, props.data)) {
     setPrevData(props.data);
     const filePaths = getFilePaths(props.data.fileContents);
     setMod(props.data.mod);

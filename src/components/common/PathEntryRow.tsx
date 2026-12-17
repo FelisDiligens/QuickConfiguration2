@@ -30,11 +30,6 @@ interface Props {
 export default function PathEntryRow(props: Props) {
   const { t } = useTranslation();
   const [isInvalid, setInvalid] = useState(false);
-  // Validate only when the value changes, but always call the latest onValidate:
-  const onValidateRef = useRef(props.onValidate);
-  useEffect(() => {
-    onValidateRef.current = props.onValidate;
-  });
 
   async function choosePathDialog() {
     const type: DialogType = props.type == null ? "open-folder" : props.type;
@@ -68,6 +63,12 @@ export default function PathEntryRow(props: Props) {
       else props.onChange(selected as string);
     }
   }
+
+  // Validate only when the value changes, but always call the latest onValidate:
+  const onValidateRef = useRef(props.onValidate);
+  useEffect(() => {
+    onValidateRef.current = props.onValidate;
+  });
 
   useEffect(() => {
     const onValidate = onValidateRef.current;
