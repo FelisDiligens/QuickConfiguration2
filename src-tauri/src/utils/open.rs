@@ -11,6 +11,18 @@ mod inner {
     #[cfg(not(target_os = "windows"))]
     use duct::cmd;
 
+    #[cfg(target_os = "linux")]
+    fn without_appimage_paths(
+        variable: &str,
+        appdir: &std::path::Path,
+    ) -> Option<std::ffi::OsString> {
+        let value = std::env::var_os(variable)?;
+        let paths = std::env::split_paths(&value)
+            .filter(|path| !path.starts_with(appdir))
+            .collect::<Vec<_>>();
+        std::env::join_paths(paths).ok()
+    }
+
     #[cfg(target_os = "windows")]
     use windows::{
         Win32::Foundation::HWND,
@@ -51,21 +63,56 @@ mod inner {
         cfg_if! {
             if #[cfg(target_os = "linux")] {
                 if crate::info::is_appimage() {
-                    // Sanitize environment before spawning xdg-open in AppImage environments.
-                    // Credit: https://github.com/skevetter/devpod/pull/710
-                    if std::path::PathBuf::from("/usr/bin/xdg-open").is_file() {
+                    // AppImage exports its bundled runtime paths and library overrides to
+                    // child processes. If xdg-open starts Steam, those overrides can leak
+                    // into Steam and subsequently into Proton and the game.
+                    let appdir = std::env::var_os("APPDIR").map(std::path::PathBuf::from);
+                    let mut command = if std::path::Path::new("/usr/bin/xdg-open").is_file() {
                         cmd!("/usr/bin/xdg-open", path)
                     } else {
                         cmd!("xdg-open", path)
+                    };
+
+                    for variable in [
+                        "APPDIR",
+                        "APPIMAGE",
+                        "ARGV0",
+                        "OWD",
+                        "APPIMAGE_BUNDLE_XDG_OPEN",
+                        "LD_LIBRARY_PATH",
+                        "LD_PRELOAD",
+                        "GDK_PIXBUF_MODULE_FILE",
+                        "GIO_MODULE_DIR",
+                        "GI_TYPELIB_PATH",
+                        "GSETTINGS_SCHEMA_DIR",
+                        "GST_PLUGIN_SYSTEM_PATH_1_0",
+                        "GST_PLUGIN_SYSTEM_PATH",
+                        "GTK_DATA_PREFIX",
+                        "GTK_EXE_PREFIX",
+                        "GTK_IM_MODULE_FILE",
+                        "GTK_PATH",
+                        "GTK_THEME",
+                        "PERLLIB",
+                        "PYTHONHOME",
+                        "PYTHONPATH",
+                        "QT_PLUGIN_PATH",
+                        "TEXTDOMAINDIR",
+                        "TEXTDOMAIN",
+                    ] {
+                        command = command.env_remove(variable);
                     }
-                    .env_remove("APPDIR")
-                    .env_remove("APPIMAGE")
-                    .env_remove("ARGV0")
-                    .env_remove("OWD")
-                    .env_remove("APPIMAGE_BUNDLE_XDG_OPEN")
-                    .env_remove("LD_LIBRARY_PATH")
-                    .env_remove("LD_PRELOAD")
-                    .run()?;
+
+                    // Preserve the user's normal search/data paths instead of replacing
+                    // them with hard-coded defaults; remove only entries inside APPDIR.
+                    if let Some(appdir) = appdir {
+                        for variable in ["PATH", "XDG_DATA_DIRS"] {
+                            if let Some(value) = without_appimage_paths(variable, &appdir) {
+                                command = command.env(variable, value);
+                            }
+                        }
+                    }
+
+                    command.run()?;
                 } else {
                     cmd!("xdg-open", path).run()?;
                 }
