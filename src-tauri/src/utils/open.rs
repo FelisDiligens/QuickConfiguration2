@@ -12,7 +12,10 @@ mod inner {
     use duct::cmd;
 
     #[cfg(target_os = "linux")]
-    fn without_appimage_paths(variable: &str, appdir: &std::path::Path) -> Option<std::ffi::OsString> {
+    fn without_appimage_paths(
+        variable: &str,
+        appdir: &std::path::Path,
+    ) -> Option<std::ffi::OsString> {
         let value = std::env::var_os(variable)?;
         let paths = std::env::split_paths(&value)
             .filter(|path| !path.starts_with(appdir))

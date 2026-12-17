@@ -51,7 +51,7 @@ serde_json = { version = "1.0", features = ["preserve_order"] }
 tap = "1.0.1"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["macros"] }
-tokio-tungstenite = { version = "0.30.0", features = ["native-tls"] }
+tokio-tungstenite = { version = "0.30.0", features = ["rustls-tls-native-roots"] }
 unescape = "0.1.0"
 uuid = { version = "1.28.0", features = ["v4"] }
 cfg-if = "1.0.5"
