@@ -30,11 +30,8 @@ export function ModsBoundary(props: Props) {
   useEffect(() => {
     // Read the load state non-reactively so this doesn't re-run on every load
     // state change, only when the mods path (check) changes:
-    if (
-      !modsStoreSync.getLoadState().hasLoaded &&
-      modsPath &&
-      modsPathState === "ok"
-    )
+    const { hasLoaded } = modsStoreSync.getLoadState();
+    if (!hasLoaded && modsPath && modsPathState === "ok")
       modsStoreSync.load().catch(console.error);
   }, [modsPath, modsPathState]);
 

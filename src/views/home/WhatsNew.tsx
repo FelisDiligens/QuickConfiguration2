@@ -5,6 +5,7 @@ import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { open } from "@tauri-apps/plugin-shell";
+import { t as tGlobal } from "i18next";
 import MarkdownIt from "markdown-it";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,11 +17,6 @@ interface Props {
 export default function WhatsNew(props: Props) {
   const { t } = useTranslation();
   const wnContent = useRef<HTMLDivElement | null>(null);
-  // Fetch only once on mount; use the latest `t` through a ref for the error text.
-  const tRef = useRef(t);
-  useEffect(() => {
-    tRef.current = t;
-  });
 
   useEffect(() => {
     // Fetch "What's new" markdown content and render it into `wnContent` ref:
@@ -61,7 +57,7 @@ export default function WhatsNew(props: Props) {
         // Append a paragraph with error text:
         const p = document.createElement("p");
         p.appendChild(
-          document.createTextNode(tRef.current("errors.whatsNewFetchFailed")),
+          document.createTextNode(tGlobal("errors.whatsNewFetchFailed")),
         );
         p.appendChild(document.createElement("br"));
         p.appendChild(document.createTextNode(`${reason}`));
