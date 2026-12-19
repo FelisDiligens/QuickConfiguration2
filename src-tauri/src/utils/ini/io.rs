@@ -183,7 +183,9 @@ pub fn ini_from_string<S: AsRef<str>>(
 ///
 /// The file is written atomically (temporary file + rename), so an interrupted
 /// write can't leave a truncated ini file behind. Symlinks are written through
-/// instead of being replaced by a regular file.
+/// instead of being replaced by a regular file, a read-only target is not
+/// replaced at all (the write fails) and the permissions of the original file
+/// are restored afterwards.
 pub fn ini_to_file<P: AsRef<Path>>(
     ini: &Ini,
     path: P,
@@ -210,13 +212,52 @@ pub fn ini_to_file<P: AsRef<Path>>(
         ini_to_string(ini, options)
     }?;
 
+    check_writable(path)?;
+
+    // A rename installs the temporary file with the default permissions of the
+    // directory, so remember the ones of the file that is being replaced.
+    let permissions = fs::metadata(path)
+        .ok()
+        .map(|metadata| metadata.permissions());
+
     // write_atomic renames a temporary file over the target, which would swap a
     // symlink for a regular file instead of updating the file it points to.
     if fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
-        return fs::write(path, content);
+        fs::write(path, content)?;
+    } else {
+        fs_util::write_atomic(path, content)?;
     }
 
-    fs_util::write_atomic(path, content)
+    if let Some(permissions) = permissions
+        && let Err(err) = fs::set_permissions(path, permissions)
+    {
+        // The content is already written, so this is not worth failing the save:
+        log::warn!(
+            "Couldn't restore the permissions of '{}': {err}",
+            path.display()
+        );
+    }
+
+    Ok(())
+}
+
+/// Returns the error that a plain write to `path` would fail with, without
+/// modifying the file. Missing files are fine, they get created.
+///
+/// The write in [`ini_to_file`] replaces the file instead of writing through it,
+/// so on unix a read-only file would be replaced without complaint (unlinking
+/// only needs write access to the directory) while windows refuses. Checking up
+/// front keeps both platforms failing, which the read-only handling of
+/// `ini_save` and its `bypass_readonly` setting rely on.
+fn check_writable(path: &Path) -> std::io::Result<()> {
+    match fs::OpenOptions::new().write(true).open(path) {
+        Ok(_) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => {
+            log::warn!("Can't write to '{}': {err}", path.display());
+            Err(err)
+        }
+    }
 }
 
 /// Serializes an ini to a string, applying the given [`IniWriteOptions`].

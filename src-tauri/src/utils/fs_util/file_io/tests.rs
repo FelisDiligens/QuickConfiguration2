@@ -35,4 +35,20 @@ pub mod write_atomic_tests {
             "Temporary file should not be left behind"
         );
     }
+
+    #[test]
+    fn test_write_atomic_removes_the_temporary_file_on_failure() {
+        let tmp_dir = TempDir::new().unwrap();
+        let path = tmp_dir.path().join("file.txt");
+        // A directory can't be replaced by a file, so the rename fails:
+        fs::create_dir(&path).unwrap();
+
+        let result = write_atomic(&path, "content");
+
+        assert!(result.is_err(), "writing over a directory must fail");
+        assert!(
+            !tmp_dir.path().join("file.txt.tmp").exists(),
+            "Temporary file should not be left behind"
+        );
+    }
 }

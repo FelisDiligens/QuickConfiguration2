@@ -1035,6 +1035,56 @@ mod preserve_tests {
 
     #[cfg(unix)]
     #[test]
+    fn ini_to_file_does_not_replace_a_read_only_file() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("Fallout76Custom.ini");
+        let original = "[A]\nkey1=1\n";
+        fs::write(&path, original).unwrap();
+        crate::utils::fs_util::set_file_readonly(&path, true).unwrap();
+
+        if fs::OpenOptions::new().write(true).open(&path).is_ok() {
+            // Permissions aren't enforced here (running as root), so there is
+            // nothing to test:
+            return;
+        }
+
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_i32(Some("A"), "key1", 2);
+
+        let result = ini_to_file(&ini, &path, &preserve_options_lf());
+
+        assert!(result.is_err(), "writing a read-only file must fail");
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            original,
+            "the read-only file must be left untouched"
+        );
+
+        // Allow the temporary directory to be cleaned up again:
+        crate::utils::fs_util::set_file_readonly(&path, false).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn ini_to_file_keeps_the_file_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("Fallout76Custom.ini");
+        fs::write(&path, "[A]\nkey1=1\n").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+
+        let mut ini = ini_from_string("[A]\nkey1=1\n", &IniReadOptions::game_defaults()).unwrap();
+        ini.set_i32(Some("A"), "key1", 2);
+
+        ini_to_file(&ini, &path, &preserve_options_lf()).unwrap();
+
+        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "the file permissions must be kept");
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn ini_to_file_writes_through_symlinks() {
         use std::os::unix::fs::symlink;
 
