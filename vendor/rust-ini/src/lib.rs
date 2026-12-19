@@ -909,9 +909,7 @@ impl Ini {
     where
         S: Into<String>,
     {
-        self.sections
-            .get_all(&section_key!(name))
-            .find(|p| !p.header_deleted)
+        self.sections.get_all(&section_key!(name)).find(|p| !p.header_deleted)
     }
 
     /// Get a mutable section
@@ -1030,10 +1028,7 @@ impl Ini {
         S: Into<String>,
     {
         let key = section_key!(section);
-        let props = self
-            .sections
-            .get_all_mut(&key)
-            .find(|p| !p.header_deleted)?;
+        let props = self.sections.get_all_mut(&key).find(|p| !p.header_deleted)?;
         let mut removed = Properties::new();
         for (k, p) in props.data.iter_mut() {
             if let Some(value) = p.value.take() {
@@ -1726,10 +1721,7 @@ impl<'a> Parser<'a> {
                                 // Insert into the last (current) section
                                 let props = o.last_mut();
                                 if self.opt.enabled_discard_duplicate_keys
-                                    && props
-                                        .data
-                                        .get(property_get_key!(curkey.as_str()))
-                                        .is_some()
+                                    && props.data.get(property_get_key!(curkey.as_str())).is_some()
                                 {
                                     // Duplicate keys are illegal: keep the first occurrence and
                                     // discard this one. Its comments go back to pending_lines so
@@ -3786,10 +3778,7 @@ mod fork_tests {
     fn discard_duplicate_keys_general_section() {
         let ini = Ini::load_from_str_opt("key=1\nkey=2\n[A]\nx=1\n", discard_opts()).unwrap();
         assert_eq!(ini.get_from(None::<String>, "key"), Some("1"));
-        assert_eq!(
-            ini.general_section().get_all("key").collect::<Vec<&str>>(),
-            vec!["1"]
-        );
+        assert_eq!(ini.general_section().get_all("key").collect::<Vec<&str>>(), vec!["1"]);
     }
 
     #[test]
@@ -3799,8 +3788,7 @@ mod fork_tests {
             enabled_preserve_comments: true,
             ..Default::default()
         };
-        let ini =
-            Ini::load_from_str_opt("[A]\n; c1\nkey=1\n; c2\nkey=2\n; c3\nother=9\n", opt).unwrap();
+        let ini = Ini::load_from_str_opt("[A]\n; c1\nkey=1\n; c2\nkey=2\n; c3\nother=9\n", opt).unwrap();
         let mut buf = Vec::new();
         ini.write_to_opt(
             &mut buf,
@@ -3825,11 +3813,7 @@ mod fork_tests {
             enabled_preserve_comments: true,
             ..Default::default()
         };
-        let ini = Ini::load_from_str_opt(
-            "[A]\n; c1\nkey=1\n; c2\nkey=2 ; inline2\n; c3\nother=9\n",
-            opt,
-        )
-        .unwrap();
+        let ini = Ini::load_from_str_opt("[A]\n; c1\nkey=1\n; c2\nkey=2 ; inline2\n; c3\nother=9\n", opt).unwrap();
         let mut buf = Vec::new();
         ini.write_to_opt(
             &mut buf,
@@ -3916,23 +3900,15 @@ mod fork_tests {
     #[test]
     fn strip_line_breaks_policy_removes_line_breaks() {
         let mut ini = Ini::new();
-        ini.set_to(
-            Some("A"),
-            "key".to_string(),
-            "line1\nline2\r\nline3\rlast".to_string(),
-        );
+        ini.set_to(Some("A"), "key".to_string(), "line1\nline2\r\nline3\rlast".to_string());
         let mut buf = Vec::new();
-        ini.write_to_opt(&mut buf, strip_line_breaks_write_opts())
-            .unwrap();
+        ini.write_to_opt(&mut buf, strip_line_breaks_write_opts()).unwrap();
         let output = String::from_utf8(buf).unwrap();
         assert_eq!(output, "[A]\nkey=line1line2line3last\n");
 
         // Reloading and saving again is stable
         let reloaded = Ini::load_from_str(&output).unwrap();
-        assert_eq!(
-            reloaded.get_from(Some("A"), "key"),
-            Some("line1line2line3last")
-        );
+        assert_eq!(reloaded.get_from(Some("A"), "key"), Some("line1line2line3last"));
     }
 
     #[test]
@@ -3940,8 +3916,7 @@ mod fork_tests {
         let mut ini = Ini::new();
         ini.set_to(Some("A\nB"), "k\ney".to_string(), "v".to_string());
         let mut buf = Vec::new();
-        ini.write_to_opt(&mut buf, strip_line_breaks_write_opts())
-            .unwrap();
+        ini.write_to_opt(&mut buf, strip_line_breaks_write_opts()).unwrap();
         assert_eq!(String::from_utf8(buf).unwrap(), "[AB]\nkey=v\n");
     }
 

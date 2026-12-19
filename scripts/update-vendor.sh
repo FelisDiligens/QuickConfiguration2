@@ -8,8 +8,12 @@
 #   ./scripts/update-vendor.sh --check   verify only: fail if vendor/rust-ini/ diverges
 #                                        from upstream + patch (run after editing the
 #                                        vendored tree)
+#   ./scripts/update-vendor.sh --regenerate-patch
+#                                        regenerate vendor/rust-ini.patch from the
+#                                        current vendor/rust-ini/ (run after editing
+#                                        the vendored tree, then verify with --check)
 #
-# Both modes need network access to github.com. Only the base commit is fetched
+# All modes need network access to github.com. Only the base commit is fetched
 # (shallow, no history), so a run stays fast.
 #
 # See vendor/rust-ini/PATCHES.md for the list of local patches and the upstream base.
@@ -40,13 +44,16 @@ for name in "${NOT_VENDORED[@]}" "${LOCAL_ONLY[@]}"; do
     DIFF_EXCLUDES+=("--exclude=$name")
 done
 
-CHECK_ONLY=0
-if [ "${1:-}" = "--check" ]; then
-    CHECK_ONLY=1
-elif [ $# -gt 0 ]; then
-    echo "Usage: $0 [--check]" >&2
-    exit 2
-fi
+MODE=sync
+case "${1:-}" in
+    "") ;;
+    --check) MODE=check ;;
+    --regenerate-patch) MODE=regenerate ;;
+    *)
+        echo "Usage: $0 [--check | --regenerate-patch]" >&2
+        exit 2
+        ;;
+esac
 
 WORK="$ROOT/src-tauri/target/update-vendor-work.$$"
 trap 'rm -rf "$WORK"' EXIT
@@ -60,13 +67,59 @@ if ! git -C "$WORK/upstream" fetch --quiet --depth 1 "$UPSTREAM_REPO" "$UPSTREAM
     git clone --quiet "$UPSTREAM_REPO" "$WORK/upstream"
 fi
 git -C "$WORK/upstream" checkout --quiet "$UPSTREAM_COMMIT"
-git -C "$WORK/upstream" apply "$PATCH_FILE"
+# Regenerate mode diffs against the pristine upstream base, all other modes
+# work with upstream + our patch applied
+if [ "$MODE" != "regenerate" ]; then
+    git -C "$WORK/upstream" apply "$PATCH_FILE"
+fi
 
 for name in "${NOT_VENDORED[@]}"; do
     rm -rf "$WORK/upstream/$name"
 done
 
-if [ "$CHECK_ONLY" = 1 ]; then
+if [ "$MODE" = "regenerate" ]; then
+    echo "Regenerating $PATCH_FILE from upstream $UPSTREAM_COMMIT and $VENDOR_DIR ..."
+    REGEN="$WORK/regen"
+    mkdir -p "$REGEN/a" "$REGEN/b"
+    cp -r "$WORK/upstream/." "$REGEN/a/"
+    cp -r "$VENDOR_DIR/." "$REGEN/b/"
+    # Same exclusions as the check mode: not-vendored files and local-only files
+    for name in "${NOT_VENDORED[@]}" "${LOCAL_ONLY[@]}"; do
+        rm -rf "$REGEN/a/$name" "$REGEN/b/$name"
+    done
+
+    # Written to a temp file first so a failure cannot leave a truncated patch
+    NEW_PATCH="$WORK/rust-ini.patch.new"
+    : > "$NEW_PATCH"
+    cd "$REGEN"
+
+    # Files present upstream: emit a diff for those that differ, fail on drift
+    while IFS= read -r rel; do
+        [ -z "$rel" ] && continue
+        if [ ! -f "b/$rel" ]; then
+            echo "ERROR: upstream file '$rel' is missing from $VENDOR_DIR (drift)." >&2
+            echo "       Re-run $0 to re-vendor, or restore the file." >&2
+            exit 1
+        fi
+        if ! cmp -s "a/$rel" "b/$rel"; then
+            echo "Differs: $rel"
+            # git diff --no-index exits 1 when the files differ
+            git diff --no-index --src-prefix= --dst-prefix= "a/$rel" "b/$rel" >> "$NEW_PATCH" || [ $? -eq 1 ]
+        fi
+    done < <(cd a && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
+
+    # Files only in the vendor copy: new fork files
+    while IFS= read -r rel; do
+        [ -z "$rel" ] && continue
+        if [ ! -f "a/$rel" ]; then
+            echo "New fork file: $rel"
+            git diff --no-index --src-prefix= --dst-prefix= /dev/null "b/$rel" >> "$NEW_PATCH" || [ $? -eq 1 ]
+        fi
+    done < <(cd b && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
+
+    mv "$NEW_PATCH" "$PATCH_FILE"
+    echo "Done. $PATCH_FILE regenerated; verify with $0 --check"
+elif [ "$MODE" = "check" ]; then
     echo "Checking $VENDOR_DIR against upstream + patch ..."
     if diff -r "${DIFF_EXCLUDES[@]}" "$WORK/upstream" "$VENDOR_DIR"; then
         echo "OK: vendor/rust-ini matches upstream $UPSTREAM_COMMIT + vendor/rust-ini.patch"

@@ -14,7 +14,7 @@ index f4bc494..c653bde 100644
  description = "An Ini configuration file parsing library in Rust"
  repository = "https://github.com/zonyitoo/rust-ini"
 diff --git a/src/lib.rs b/src/lib.rs
-index cc0047c..cfe9283 100644
+index cc0047c..7a4ab30 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
 @@ -44,8 +44,7 @@
@@ -27,7 +27,42 @@ index cc0047c..cfe9283 100644
      fmt::{self, Display},
      fs::{File, OpenOptions},
      io::{self, Read, Write},
-@@ -175,7 +174,7 @@ fn escape_str_multiline(s: &str, policy: EscapePolicy, multiline_indent: bool) -
+@@ -67,6 +66,14 @@ use unicase::UniCase;
+ pub enum EscapePolicy {
+     /// Escape absolutely nothing (dangerous)
+     Nothing,
++    /// Escape nothing, but strip carriage returns and line feeds.
++    ///
++    /// Like `Nothing`, but `\r` and `\n` are removed from the output entirely.
++    /// This keeps every key and value on a single line so the written file
++    /// stays parseable even if a value contains line breaks. Note that this
++    /// silently drops the line breaks on save; the round-trip is stable
++    /// afterwards.
++    StripLineBreaks,
+     /// Only escape the most necessary things.
+     /// This means backslashes, control characters (codepoints U+0000 to U+001F), and delete (U+007F).
+     /// Quotes (single or double) are not escaped.
+@@ -92,7 +99,7 @@ pub enum EscapePolicy {
+ 
+ impl EscapePolicy {
+     fn escape_basics(self) -> bool {
+-        self != EscapePolicy::Nothing
++        !matches!(self, EscapePolicy::Nothing | EscapePolicy::StripLineBreaks)
+     }
+ 
+     fn escape_reserved(self) -> bool {
+@@ -164,6 +171,10 @@ fn escape_str_multiline(s: &str, policy: EscapePolicy, multiline_indent: bool) -
+     let mut indent = false;
+ 
+     for c in s.chars() {
++        // StripLineBreaks removes line breaks entirely instead of writing them
++        if policy == EscapePolicy::StripLineBreaks && (c == '\r' || c == '\n') {
++            continue;
++        }
+         // Handle indentation for multiline
+         // tab should be inserted before the nex char after the
+         // line break
+@@ -175,7 +186,7 @@ fn escape_str_multiline(s: &str, policy: EscapePolicy, multiline_indent: bool) -
          if multiline_indent && c == '\n' {
              escaped.push(c);
              indent = true;
@@ -36,7 +71,7 @@ index cc0047c..cfe9283 100644
          }
          // if we know this is not something to escape as per policy, we just
          // write it and continue.
-@@ -254,6 +253,34 @@ pub struct ParseOption {
+@@ -254,6 +265,50 @@ pub struct ParseOption {
      ///
      /// The leading whitespace in key `  endpoint_url` will be preserved if `enabled_preserve_key_leading_whitespace` is set to `true`.
      pub enabled_preserve_key_leading_whitespace: bool,
@@ -68,19 +103,36 @@ index cc0047c..cfe9283 100644
 +    /// and written back by the `write_to_*` methods. Comments of removed keys or sections
 +    /// are kept as standalone comment lines. By default comments are discarded while parsing.
 +    pub enabled_preserve_comments: bool,
++
++    /// Discard duplicate keys within a section instead of appending them
++    ///
++    /// ```ini
++    /// [Section]
++    /// key = 1
++    /// key = 2
++    /// ```
++    ///
++    /// By default, a repeated key appends a new entry with the same key and only the
++    /// first one is returned by `get`. If `enabled_discard_duplicate_keys` is set to
++    /// `true`, repeated keys are discarded and the first value wins. Comments attached
++    /// to a discarded occurrence are kept and attached to the next entry instead.
++    /// The check applies per section instance: with `enabled_merge_duplicate_sections`
++    /// disabled, same-named but separate sections are not affected.
++    pub enabled_discard_duplicate_keys: bool,
  }
  
  impl Default for ParseOption {
-@@ -263,6 +290,8 @@ impl Default for ParseOption {
+@@ -263,6 +318,9 @@ impl Default for ParseOption {
              enabled_escape: true,
              enabled_indented_multiline_value: false,
              enabled_preserve_key_leading_whitespace: false,
 +            enabled_merge_duplicate_sections: false,
 +            enabled_preserve_comments: false,
++            enabled_discard_duplicate_keys: false,
          }
      }
  }
-@@ -277,7 +306,7 @@ pub enum LineSeparator {
+@@ -277,7 +335,7 @@ pub enum LineSeparator {
      SystemDefault,
  
      /// Uses "\n" as new line separator
@@ -89,7 +141,7 @@ index cc0047c..cfe9283 100644
  
      /// Uses "\r\n" as new line separator
      CRLF,
-@@ -302,7 +331,7 @@ impl LineSeparator {
+@@ -302,7 +360,7 @@ impl LineSeparator {
      pub fn as_str(self) -> &'static str {
          match self {
              LineSeparator::SystemDefault => DEFAULT_LINE_SEPARATOR,
@@ -98,7 +150,7 @@ index cc0047c..cfe9283 100644
              LineSeparator::CRLF => "\r\n",
          }
      }
-@@ -449,10 +478,28 @@ impl<'a> SectionSetter<'a> {
+@@ -449,10 +507,28 @@ impl<'a> SectionSetter<'a> {
      }
  }
  
@@ -128,7 +180,7 @@ index cc0047c..cfe9283 100644
  }
  
  impl Properties {
-@@ -463,12 +510,12 @@ impl Properties {
+@@ -463,12 +539,12 @@ impl Properties {
  
      /// Get the number of the properties
      pub fn len(&self) -> usize {
@@ -143,7 +195,7 @@ index cc0047c..cfe9283 100644
      }
  
      /// Get an iterator of the properties
-@@ -487,16 +534,32 @@ impl Properties {
+@@ -487,16 +563,32 @@ impl Properties {
  
      /// Return true if property exist
      pub fn contains_key<S: AsRef<str>>(&self, s: S) -> bool {
@@ -178,7 +230,7 @@ index cc0047c..cfe9283 100644
      }
  
      /// Append key with (key, value) pair
-@@ -505,31 +568,64 @@ impl Properties {
+@@ -505,31 +597,64 @@ impl Properties {
          K: Into<String>,
          V: Into<String>,
      {
@@ -249,7 +301,7 @@ index cc0047c..cfe9283 100644
      }
  }
  
-@@ -546,52 +642,64 @@ impl<S: AsRef<str>> Index<S> for Properties {
+@@ -546,52 +671,64 @@ impl<S: AsRef<str>> Index<S> for Properties {
  }
  
  pub struct PropertyIter<'a> {
@@ -323,7 +375,7 @@ index cc0047c..cfe9283 100644
  }
  
  impl Iterator for PropertiesIntoIter {
-@@ -599,18 +707,22 @@ impl Iterator for PropertiesIntoIter {
+@@ -599,18 +736,22 @@ impl Iterator for PropertiesIntoIter {
  
      #[cfg_attr(not(feature = "case-insensitive"), allow(clippy::useless_conversion))]
      fn next(&mut self) -> Option<Self::Item> {
@@ -349,7 +401,7 @@ index cc0047c..cfe9283 100644
      }
  }
  
-@@ -689,7 +801,12 @@ impl<'a> SectionEntry<'a> {
+@@ -689,7 +830,12 @@ impl<'a> SectionEntry<'a> {
      /// Ensures a value is in the entry by inserting the default if empty, and returns a mutable reference to the value in the entry.
      pub fn or_insert(self, properties: Properties) -> &'a mut Properties {
          match self {
@@ -363,7 +415,7 @@ index cc0047c..cfe9283 100644
              SectionEntry::Vacant(e) => e.insert(properties),
          }
      }
-@@ -697,7 +814,12 @@ impl<'a> SectionEntry<'a> {
+@@ -697,7 +843,12 @@ impl<'a> SectionEntry<'a> {
      /// Ensures a value is in the entry by inserting the result of the default function if empty, and returns a mutable reference to the value in the entry.
      pub fn or_insert_with<F: FnOnce() -> Properties>(self, default: F) -> &'a mut Properties {
          match self {
@@ -377,7 +429,7 @@ index cc0047c..cfe9283 100644
              SectionEntry::Vacant(e) => e.insert(default()),
          }
      }
-@@ -716,6 +838,8 @@ impl<'a> From<Entry<'a, SectionKey, Properties>> for SectionEntry<'a> {
+@@ -716,6 +867,8 @@ impl<'a> From<Entry<'a, SectionKey, Properties>> for SectionEntry<'a> {
  #[derive(Debug, Clone)]
  pub struct Ini {
      sections: ListOrderedMultimap<SectionKey, Properties>,
@@ -386,25 +438,35 @@ index cc0047c..cfe9283 100644
  }
  
  impl Ini {
-@@ -754,7 +878,7 @@ impl Ini {
+@@ -750,19 +903,25 @@ impl Ini {
+     }
+ 
+     /// Get a immutable section
++    ///
++    /// Returns the first section with the key that was not deleted via `delete`.
+     pub fn section<S>(&self, name: Option<S>) -> Option<&Properties>
      where
          S: Into<String>,
      {
 -        self.sections.get(&section_key!(name))
-+        self.sections.get(&section_key!(name)).filter(|p| !p.header_deleted)
++        self.sections.get_all(&section_key!(name)).find(|p| !p.header_deleted)
      }
  
      /// Get a mutable section
-@@ -762,7 +886,7 @@ impl Ini {
++    ///
++    /// Returns the first section with the key that was not deleted via `delete`.
+     pub fn section_mut<S>(&mut self, name: Option<S>) -> Option<&mut Properties>
      where
          S: Into<String>,
      {
 -        self.sections.get_mut(&section_key!(name))
-+        self.sections.get_mut(&section_key!(name)).filter(|p| !p.header_deleted)
++        self.sections
++            .get_all_mut(&section_key!(name))
++            .find(|p| !p.header_deleted)
      }
  
      /// Get all sections immutable with the same key
-@@ -770,7 +894,7 @@ impl Ini {
+@@ -770,7 +929,7 @@ impl Ini {
      where
          S: Into<String>,
      {
@@ -413,7 +475,7 @@ index cc0047c..cfe9283 100644
      }
  
      /// Get all sections mutable with the same key
-@@ -778,7 +902,9 @@ impl Ini {
+@@ -778,7 +937,9 @@ impl Ini {
      where
          S: Into<String>,
      {
@@ -424,7 +486,7 @@ index cc0047c..cfe9283 100644
      }
  
      /// Get the entry
-@@ -795,12 +921,16 @@ impl Ini {
+@@ -795,12 +956,16 @@ impl Ini {
  
      /// Clear all entries
      pub fn clear(&mut self) {
@@ -443,10 +505,12 @@ index cc0047c..cfe9283 100644
      }
  
      /// Set key-value to a section
-@@ -856,12 +986,37 @@ impl Ini {
+@@ -855,13 +1020,35 @@ impl Ini {
+             .and_then(|prop| prop.get_mut(key))
      }
  
-     /// Delete the first section with key, return the properties if it exists
+-    /// Delete the first section with key, return the properties if it exists
++    /// Delete the first not-yet-deleted section with key, return the properties if it exists
 +    ///
 +    /// Comments of the section header and its keys are kept as standalone comment lines.
      pub fn delete<S>(&mut self, section: Option<S>) -> Option<Properties>
@@ -455,10 +519,7 @@ index cc0047c..cfe9283 100644
      {
          let key = section_key!(section);
 -        self.sections.remove(&key)
-+        let props = self.sections.get_mut(&key)?;
-+        if props.header_deleted {
-+            return None;
-+        }
++        let props = self.sections.get_all_mut(&key).find(|p| !p.header_deleted)?;
 +        let mut removed = Properties::new();
 +        for (k, p) in props.data.iter_mut() {
 +            if let Some(value) = p.value.take() {
@@ -482,7 +543,7 @@ index cc0047c..cfe9283 100644
      }
  
      /// Delete the key from the section, return the value if key exists or None
-@@ -872,14 +1027,14 @@ impl Ini {
+@@ -872,14 +1059,14 @@ impl Ini {
          self.section_mut(section).and_then(|prop| prop.remove(key))
      }
  
@@ -500,7 +561,7 @@ index cc0047c..cfe9283 100644
      }
  }
  
-@@ -889,6 +1044,7 @@ impl Default for Ini {
+@@ -889,6 +1076,7 @@ impl Default for Ini {
      fn default() -> Self {
          let mut result = Ini {
              sections: Default::default(),
@@ -508,7 +569,7 @@ index cc0047c..cfe9283 100644
          };
  
          result.sections.insert(None, Default::default());
-@@ -982,31 +1138,63 @@ impl Ini {
+@@ -982,31 +1170,63 @@ impl Ini {
      /// Write to a writer with options
      pub fn write_to_opt<W: Write>(&self, writer: &mut W, opt: WriteOption) -> io::Result<()> {
          let mut firstline = true;
@@ -584,7 +645,7 @@ index cc0047c..cfe9283 100644
          Ok(())
      }
  }
-@@ -1099,17 +1287,23 @@ impl<'a> Iterator for SectionIter<'a> {
+@@ -1099,17 +1319,23 @@ impl<'a> Iterator for SectionIter<'a> {
      type Item = (Option<&'a str>, &'a Properties);
  
      fn next(&mut self) -> Option<Self::Item> {
@@ -611,7 +672,7 @@ index cc0047c..cfe9283 100644
      }
  }
  
-@@ -1122,17 +1316,23 @@ impl<'a> Iterator for SectionIterMut<'a> {
+@@ -1122,17 +1348,23 @@ impl<'a> Iterator for SectionIterMut<'a> {
      type Item = (Option<&'a str>, &'a mut Properties);
  
      fn next(&mut self) -> Option<Self::Item> {
@@ -638,7 +699,7 @@ index cc0047c..cfe9283 100644
      }
  }
  
-@@ -1149,7 +1349,9 @@ impl Iterator for SectionIntoIter {
+@@ -1149,7 +1381,9 @@ impl Iterator for SectionIntoIter {
      }
  
      fn size_hint(&self) -> (usize, Option<usize>) {
@@ -649,7 +710,7 @@ index cc0047c..cfe9283 100644
      }
  }
  
-@@ -1217,6 +1419,10 @@ struct Parser<'a> {
+@@ -1217,6 +1451,10 @@ struct Parser<'a> {
      line: usize,
      col: usize,
      opt: ParseOption,
@@ -660,7 +721,7 @@ index cc0047c..cfe9283 100644
  }
  
  #[derive(Debug)]
-@@ -1275,6 +1481,8 @@ impl<'a> Parser<'a> {
+@@ -1275,6 +1513,8 @@ impl<'a> Parser<'a> {
              col: 0,
              rdr,
              opt,
@@ -669,7 +730,7 @@ index cc0047c..cfe9283 100644
          };
  
          // Skip Unicode Byte Order Marker (BOM) if present
-@@ -1329,10 +1537,10 @@ impl<'a> Parser<'a> {
+@@ -1329,10 +1569,10 @@ impl<'a> Parser<'a> {
          }
      }
  
@@ -684,7 +745,7 @@ index cc0047c..cfe9283 100644
      // fn parse_whitespace(&mut self) {
      //     while let Some(c) = self.ch {
      //         if !c.is_whitespace() && c != '\n' && c != '\t' && c != '\r' {
-@@ -1360,7 +1568,16 @@ impl<'a> Parser<'a> {
+@@ -1360,7 +1600,16 @@ impl<'a> Parser<'a> {
                  }
                  '\n' | '\r' => {
                      // Consume the newline
@@ -701,7 +762,7 @@ index cc0047c..cfe9283 100644
                      // Check if the next line starts with spaces/tabs (potential key indentation)
                      if matches!(self.ch, Some(' ') | Some('\t')) {
                          // Don't consume the leading spaces/tabs - they're part of the key
-@@ -1409,44 +1626,78 @@ impl<'a> Parser<'a> {
+@@ -1409,44 +1658,92 @@ impl<'a> Parser<'a> {
                          }
                      }
  
@@ -770,7 +831,6 @@ index cc0047c..cfe9283 100644
 -                                SectionEntry::Occupied(mut o) => {
 -                                    // Insert into the last (current) section
 -                                    o.last_mut().append(curkey, mval);
--                                }
 +                    {
 +                        let mval = self.parse_val()?;
 +                        let inline_comment = self.inline_comment.take();
@@ -791,14 +851,28 @@ index cc0047c..cfe9283 100644
 +                            }
 +                            SectionEntry::Occupied(mut o) => {
 +                                // Insert into the last (current) section
-+                                o.last_mut().data.append(
-+                                    property_insert_key!(curkey),
-+                                    Property {
-+                                        value: Some(mval),
-+                                        leading_lines: pending_lines,
-+                                        inline_comment,
-+                                    },
-+                                );
++                                let props = o.last_mut();
++                                if self.opt.enabled_discard_duplicate_keys
++                                    && props.data.get(property_get_key!(curkey.as_str())).is_some()
++                                {
++                                    // Duplicate keys are illegal: keep the first occurrence and
++                                    // discard this one. Its comments go back to pending_lines so
++                                    // they stay in order and attach to the next entry (or the
++                                    // trailing lines at EOF).
++                                    self.pending_lines = pending_lines;
++                                    if let Some(comment) = inline_comment {
++                                        self.pending_lines.push(comment);
++                                    }
++                                } else {
++                                    props.data.append(
++                                        property_insert_key!(curkey),
++                                        Property {
++                                            value: Some(mval),
++                                            leading_lines: pending_lines,
++                                            inline_comment,
++                                        },
++                                    );
+                                 }
                              }
 -                            curkey = "".into();
                          }
@@ -807,7 +881,7 @@ index cc0047c..cfe9283 100644
                      }
                  }
                  ' ' | '\t' => {
-@@ -1465,24 +1716,45 @@ impl<'a> Parser<'a> {
+@@ -1465,24 +1762,45 @@ impl<'a> Parser<'a> {
                      match self.ch {
                          Some('[') => {
                              // This is a section header, parse it as such
@@ -863,7 +937,7 @@ index cc0047c..cfe9283 100644
                              self.bump(); // Consume the newline
                              continue;
                          }
-@@ -1491,7 +1763,10 @@ impl<'a> Parser<'a> {
+@@ -1491,7 +1809,10 @@ impl<'a> Parser<'a> {
                              // Without this arm it would fall through to key parsing,
                              // which scans past the comment marker and across the
                              // newline to the next line's `=`, dropping that pair.
@@ -875,7 +949,7 @@ index cc0047c..cfe9283 100644
                          }
                          _ => {
                              // This is a key with leading whitespace, parse the rest of it
-@@ -1521,21 +1796,22 @@ impl<'a> Parser<'a> {
+@@ -1521,21 +1842,22 @@ impl<'a> Parser<'a> {
                  }
                  '\n' | '\r' => {
                      // Empty line, just skip it
@@ -910,7 +984,7 @@ index cc0047c..cfe9283 100644
              }
  
              // Use specialized whitespace parsing that preserves leading spaces/tabs
-@@ -1543,16 +1819,27 @@ impl<'a> Parser<'a> {
+@@ -1543,16 +1865,27 @@ impl<'a> Parser<'a> {
              self.parse_whitespace_preserve_line_leading();
          }
  
@@ -940,7 +1014,7 @@ index cc0047c..cfe9283 100644
      }
  
      fn parse_str_until(&mut self, endpoint: &[Option<char>], check_inline_comment: bool) -> Result<String, ParseError> {
-@@ -1569,8 +1856,15 @@ impl<'a> Parser<'a> {
+@@ -1569,8 +1902,15 @@ impl<'a> Parser<'a> {
                      match self.ch {
                          Some('#') | Some(';') => {
                              // [space]#, [space]; starts an inline comment
@@ -957,7 +1031,7 @@ index cc0047c..cfe9283 100644
                                  result.push(ch);
                                  continue;
                              } else {
-@@ -1588,7 +1882,14 @@ impl<'a> Parser<'a> {
+@@ -1588,7 +1928,14 @@ impl<'a> Parser<'a> {
                  }
                  #[cfg(feature = "inline-comment")]
                  ch if check_inline_comment && in_line_continuation && (ch == '#' || ch == ';') => {
@@ -973,7 +1047,31 @@ index cc0047c..cfe9283 100644
                      continue;
                  }
                  '\\' => {
-@@ -1683,8 +1984,17 @@ impl<'a> Parser<'a> {
+@@ -1598,7 +1945,7 @@ impl<'a> Parser<'a> {
+                         continue;
+                     };
+ 
+-                    if matches!(ch, '\n') {
++                    if self.opt.enabled_escape && matches!(ch, '\n') {
+                         in_line_continuation = true;
+                     } else if self.opt.enabled_escape {
+                         match ch {
+@@ -1637,7 +1984,14 @@ impl<'a> Parser<'a> {
+                             c => result.push(c),
+                         }
+                     } else {
++                        // Escaping is disabled: keep the backslash verbatim. A backslash
++                        // directly before a line break must not start a line continuation,
++                        // otherwise a value ending in '\' would swallow the next line.
+                         result.push('\\');
++                        if matches!(ch, '\n') {
++                            // Leave the line break unconsumed so it terminates the value.
++                            continue;
++                        }
+                         result.push(ch);
+                     }
+                 }
+@@ -1683,8 +2037,17 @@ impl<'a> Parser<'a> {
  
                  // Deal with inline comment
                  #[cfg(feature = "inline-comment")]
@@ -993,7 +1091,27 @@ index cc0047c..cfe9283 100644
                  }
  
                  Ok(sec)
-@@ -2514,7 +2824,7 @@ a3 = n3
+@@ -2125,7 +2488,8 @@ Otherline
+         let ini = Ini::load_from_str_opt(
+             input,
+             ParseOption {
+-                enabled_escape: false,
++                // Fork change: backslash line continuation now requires enabled_escape
++                enabled_escape: true,
+                 ..Default::default()
+             },
+         )
+@@ -2148,7 +2512,8 @@ Otherline
+         let ini = Ini::load_from_str_opt(
+             input,
+             ParseOption {
+-                enabled_escape: false,
++                // Fork change: backslash line continuation now requires enabled_escape
++                enabled_escape: true,
+                 ..Default::default()
+             },
+         )
+@@ -2514,7 +2879,7 @@ a3 = n3
          let ini = Ini::new();
  
          let opt = WriteOption {
@@ -1002,7 +1120,7 @@ index cc0047c..cfe9283 100644
              ..Default::default()
          };
          let mut buf = Vec::new();
-@@ -2540,7 +2850,7 @@ a3 = n3
+@@ -2540,7 +2905,7 @@ a3 = n3
              ini.write_to_opt(
                  &mut buf,
                  WriteOption {
@@ -1011,7 +1129,7 @@ index cc0047c..cfe9283 100644
                      ..Default::default()
                  },
              )
-@@ -3319,9 +3629,12 @@ key1=value1
+@@ -3319,9 +3684,12 @@ key1=value1
  
          let mut ini = Ini::new();
          ini.set_to(Some("test"), "key".to_string(), multi.to_string());
@@ -1026,7 +1144,7 @@ index cc0047c..cfe9283 100644
  
          ini.write_to_opt(&mut buf, opt).unwrap();
  
-@@ -3347,11 +3660,39 @@ key1=value1
+@@ -3347,11 +3715,245 @@ key1=value1
  
          let ini = Ini::load_from_str_opt(
              expected,
@@ -1066,5 +1184,211 @@ index cc0047c..cfe9283 100644
 +        assert_eq!(ini.len(), 2, "deleted sections are not counted");
 +        assert_eq!(ini.sections().count(), 2);
 +        assert!(!ini.is_empty());
++    }
++
++    fn discard_opts() -> ParseOption {
++        ParseOption {
++            enabled_discard_duplicate_keys: true,
++            ..Default::default()
++        }
++    }
++
++    #[test]
++    fn discard_duplicate_keys_keeps_first_value() {
++        let ini = Ini::load_from_str_opt("[A]\nkey=1\nkey=2\nother=9\n", discard_opts()).unwrap();
++        let sec = ini.section(Some("A")).unwrap();
++        assert_eq!(sec.get("key"), Some("1"));
++        assert_eq!(sec.get_all("key").collect::<Vec<&str>>(), vec!["1"]);
++        assert_eq!(sec.len(), 2);
++    }
++
++    #[test]
++    fn discard_duplicate_keys_disabled_keeps_duplicates() {
++        let ini = Ini::load_from_str("[A]\nkey=1\nkey=2\n").unwrap();
++        let sec = ini.section(Some("A")).unwrap();
++        assert_eq!(sec.get_all("key").collect::<Vec<&str>>(), vec!["1", "2"]);
++    }
++
++    #[test]
++    fn discard_duplicate_keys_general_section() {
++        let ini = Ini::load_from_str_opt("key=1\nkey=2\n[A]\nx=1\n", discard_opts()).unwrap();
++        assert_eq!(ini.get_from(None::<String>, "key"), Some("1"));
++        assert_eq!(ini.general_section().get_all("key").collect::<Vec<&str>>(), vec!["1"]);
++    }
++
++    #[test]
++    fn discard_duplicate_keys_preserves_comments() {
++        let opt = ParseOption {
++            enabled_discard_duplicate_keys: true,
++            enabled_preserve_comments: true,
++            ..Default::default()
++        };
++        let ini = Ini::load_from_str_opt("[A]\n; c1\nkey=1\n; c2\nkey=2\n; c3\nother=9\n", opt).unwrap();
++        let mut buf = Vec::new();
++        ini.write_to_opt(
++            &mut buf,
++            WriteOption {
++                line_separator: LineSeparator::LF,
++                ..Default::default()
++            },
++        )
++        .unwrap();
++        // The discarded occurrence's comments stay in order and attach to the next entry
++        assert_eq!(
++            String::from_utf8(buf).unwrap(),
++            "[A]\n; c1\nkey=1\n; c2\n; c3\nother=9\n"
++        );
++    }
++
++    #[cfg(feature = "inline-comment")]
++    #[test]
++    fn discard_duplicate_keys_preserves_inline_comments() {
++        let opt = ParseOption {
++            enabled_discard_duplicate_keys: true,
++            enabled_preserve_comments: true,
++            ..Default::default()
++        };
++        let ini = Ini::load_from_str_opt("[A]\n; c1\nkey=1\n; c2\nkey=2 ; inline2\n; c3\nother=9\n", opt).unwrap();
++        let mut buf = Vec::new();
++        ini.write_to_opt(
++            &mut buf,
++            WriteOption {
++                line_separator: LineSeparator::LF,
++                ..Default::default()
++            },
++        )
++        .unwrap();
++        // The inline comment of the discarded occurrence becomes a standalone line
++        assert_eq!(
++            String::from_utf8(buf).unwrap(),
++            "[A]\n; c1\nkey=1\n; c2\n; inline2\n; c3\nother=9\n"
++        );
++    }
++
++    #[test]
++    fn discard_duplicate_keys_in_merged_section() {
++        let opt = ParseOption {
++            enabled_discard_duplicate_keys: true,
++            enabled_merge_duplicate_sections: true,
++            ..Default::default()
++        };
++        let ini = Ini::load_from_str_opt("[A]\nkey=1\n[A]\nkey=2\n", opt).unwrap();
++        let sec = ini.section(Some("A")).unwrap();
++        assert_eq!(sec.get_all("key").collect::<Vec<&str>>(), vec!["1"]);
++    }
++
++    #[test]
++    fn discard_duplicate_keys_respects_section_instances() {
++        // With merging disabled, [A] exists twice as separate section instances,
++        // each with its own key: nothing is discarded.
++        let ini = Ini::load_from_str_opt("[A]\nkey=1\n[A]\nkey=2\n", discard_opts()).unwrap();
++        assert_eq!(ini.section_all(Some("A")).count(), 2);
++    }
++
++    #[cfg(feature = "case-insensitive")]
++    #[test]
++    fn discard_duplicate_keys_case_insensitive() {
++        let ini = Ini::load_from_str_opt("[A]\nkey=1\nKey=2\n", discard_opts()).unwrap();
++        let sec = ini.section(Some("A")).unwrap();
++        assert_eq!(sec.get_all("key").collect::<Vec<&str>>(), vec!["1"]);
++    }
++
++    #[test]
++    fn backslash_before_linebreak_continues_when_escape_enabled() {
++        // Upstream behavior with escaping enabled: a backslash before a line
++        // break continues the value on the next line (and eats backslashes).
++        let ini = Ini::load_from_str("[A]\npath=C:\\Games\\\nother=9\n").unwrap();
++        assert_eq!(ini.get_from(Some("A"), "path"), Some("C:Gamesother=9"));
++        assert_eq!(ini.get_from(Some("A"), "other"), None);
++    }
++
++    #[test]
++    fn backslash_before_linebreak_is_verbatim_when_escape_disabled() {
++        let opt = ParseOption {
++            enabled_escape: false,
++            ..Default::default()
++        };
++        let ini = Ini::load_from_str_opt("[A]\npath=C:\\Games\\\nother=9\n", opt).unwrap();
++        assert_eq!(ini.get_from(Some("A"), "path"), Some("C:\\Games\\"));
++        assert_eq!(ini.get_from(Some("A"), "other"), Some("9"));
++    }
++
++    #[test]
++    fn backslash_before_crlf_is_verbatim_when_escape_disabled() {
++        let opt = ParseOption {
++            enabled_escape: false,
++            ..Default::default()
++        };
++        let ini = Ini::load_from_str_opt("[A]\r\npath=C:\\Games\\\r\nother=9\r\n", opt).unwrap();
++        assert_eq!(ini.get_from(Some("A"), "path"), Some("C:\\Games\\"));
++        assert_eq!(ini.get_from(Some("A"), "other"), Some("9"));
++    }
++
++    fn strip_line_breaks_write_opts() -> WriteOption {
++        WriteOption {
++            line_separator: LineSeparator::LF,
++            escape_policy: EscapePolicy::StripLineBreaks,
++            ..Default::default()
++        }
++    }
++
++    #[test]
++    fn strip_line_breaks_policy_removes_line_breaks() {
++        let mut ini = Ini::new();
++        ini.set_to(Some("A"), "key".to_string(), "line1\nline2\r\nline3\rlast".to_string());
++        let mut buf = Vec::new();
++        ini.write_to_opt(&mut buf, strip_line_breaks_write_opts()).unwrap();
++        let output = String::from_utf8(buf).unwrap();
++        assert_eq!(output, "[A]\nkey=line1line2line3last\n");
++
++        // Reloading and saving again is stable
++        let reloaded = Ini::load_from_str(&output).unwrap();
++        assert_eq!(reloaded.get_from(Some("A"), "key"), Some("line1line2line3last"));
++    }
++
++    #[test]
++    fn strip_line_breaks_policy_applies_to_keys_and_section_names() {
++        let mut ini = Ini::new();
++        ini.set_to(Some("A\nB"), "k\ney".to_string(), "v".to_string());
++        let mut buf = Vec::new();
++        ini.write_to_opt(&mut buf, strip_line_breaks_write_opts()).unwrap();
++        assert_eq!(String::from_utf8(buf).unwrap(), "[AB]\nkey=v\n");
++    }
++
++    #[test]
++    fn nothing_policy_still_writes_line_breaks_raw() {
++        // Contrast: EscapePolicy::Nothing writes line breaks verbatim
++        let mut ini = Ini::new();
++        ini.set_to(Some("A"), "key".to_string(), "line1\nline2".to_string());
++        let mut buf = Vec::new();
++        ini.write_to_opt(
++            &mut buf,
++            WriteOption {
++                line_separator: LineSeparator::LF,
++                escape_policy: EscapePolicy::Nothing,
++                ..Default::default()
++            },
++        )
++        .unwrap();
++        assert_eq!(String::from_utf8(buf).unwrap(), "[A]\nkey=line1\nline2\n");
++    }
++
++    #[test]
++    fn section_accessors_skip_deleted_duplicates() {
++        // With merging disabled, [A] exists twice as separate section instances.
++        let mut ini = Ini::load_from_str("[A]\nx=1\n[A]\ny=2\n").unwrap();
++        assert_eq!(ini.section_all(Some("A")).count(), 2);
++
++        // Delete removes the first live instance; the accessors move on to the next
++        let removed = ini.delete(Some("A")).unwrap();
++        assert_eq!(removed.get("x"), Some("1"));
++        let sec = ini.section(Some("A")).unwrap();
++        assert_eq!(sec.get("y"), Some("2"));
++
++        // Deleting again removes the second instance
++        assert!(ini.delete(Some("A")).is_some());
++        assert!(ini.section(Some("A")).is_none());
++        assert!(ini.delete(Some("A")).is_none());
++        assert_eq!(ini.len(), 1, "only the general section remains");
 +    }
 +}
