@@ -395,6 +395,297 @@ fn windows_path_round_trip_is_idempotent() {
     assert_eq!(saved, saved_again);
 }
 
+/// Write options matching the game defaults, but with LF line endings,
+/// so outputs can be compared against indoc strings directly.
+fn game_write_options_lf() -> IniWriteOptions {
+    IniWriteOptions {
+        line_separator: LineSeparator::LF,
+        ..IniWriteOptions::game_defaults()
+    }
+}
+
+#[test]
+fn duplicate_keys_first_value_loaded() {
+    let ini = ini_from_string(
+        indoc! {"
+        [S]
+        a=1
+        a=2
+        b=4
+    "},
+        &IniReadOptions::game_defaults(),
+    )
+    .unwrap();
+
+    // The game loads the first value, following duplicates are ignored:
+    assert_eq!(ini.string(Some("S"), "a").unwrap(), "1");
+}
+
+#[test]
+fn duplicate_keys_preserved_on_save() {
+    let content = indoc! {"
+        [S]
+        a=1
+        a=2
+        b=4
+    "};
+    let ini = ini_from_string(content, &IniReadOptions::game_defaults()).unwrap();
+
+    let saved = ini_to_string(&ini, &game_write_options_lf()).unwrap();
+    assert_eq!(saved, content);
+}
+
+#[test]
+fn duplicate_keys_set_updates_first_and_preserves_rest() {
+    let mut ini = ini_from_string(
+        indoc! {"
+        [S]
+        a=1
+        a=2
+        b=4
+    "},
+        &IniReadOptions::game_defaults(),
+    )
+    .unwrap();
+
+    ini.set_string(Some("S"), "a", "9");
+
+    // The game updates the first occurrence in place and preserves
+    // following duplicates as they are:
+    let saved = ini_to_string(&ini, &game_write_options_lf()).unwrap();
+    assert_eq!(
+        saved,
+        indoc! {"
+        [S]
+        a=9
+        a=2
+        b=4
+    "}
+    );
+}
+
+#[test]
+fn duplicate_sections_first_loaded_rest_ignored() {
+    let ini = ini_from_string(
+        indoc! {"
+        [S]
+        a=1
+        [S]
+        b=2
+    "},
+        &IniReadOptions::game_defaults(),
+    )
+    .unwrap();
+
+    // The game loads the first section, following duplicates are completely
+    // ignored, even for keys not present in the first section:
+    assert_eq!(ini.string(Some("S"), "a").unwrap(), "1");
+    assert_eq!(ini.string(Some("S"), "b"), None);
+}
+
+#[test]
+fn duplicate_sections_preserved_on_save() {
+    let ini = ini_from_string(
+        indoc! {"
+        [S]
+        a=1
+        [S]
+        b=2
+    "},
+        &IniReadOptions::game_defaults(),
+    )
+    .unwrap();
+
+    // Both sections are preserved, the writer separates sections
+    // with a blank line:
+    let saved = ini_to_string(&ini, &game_write_options_lf()).unwrap();
+    assert_eq!(
+        saved,
+        indoc! {"
+        [S]
+        a=1
+
+        [S]
+        b=2
+    "}
+    );
+}
+
+#[test]
+fn duplicate_sections_new_key_appended_to_first() {
+    let mut ini = ini_from_string(
+        indoc! {"
+        [S]
+        a=1
+        [S]
+        b=2
+    "},
+        &IniReadOptions::game_defaults(),
+    )
+    .unwrap();
+
+    ini.set_string(Some("S"), "c", "3");
+
+    // New keys are appended to the first found section:
+    let saved = ini_to_string(&ini, &game_write_options_lf()).unwrap();
+    assert_eq!(
+        saved,
+        indoc! {"
+        [S]
+        a=1
+        c=3
+
+        [S]
+        b=2
+    "}
+    );
+}
+
+#[test]
+fn case_insensitive_reads() {
+    let ini = ini_from_string(
+        indoc! {"
+        [Interface]
+        Key=1
+    "},
+        &IniReadOptions::game_defaults(),
+    )
+    .unwrap();
+
+    assert_eq!(ini.string(Some("interface"), "KEY").unwrap(), "1");
+    assert_eq!(ini.string(Some("iNtErFaCe"), "kEy").unwrap(), "1");
+}
+
+#[test]
+fn case_preserved_on_save() {
+    let content = indoc! {"
+        [Interface]
+        Key=1
+    "};
+    let ini = ini_from_string(content, &IniReadOptions::game_defaults()).unwrap();
+
+    let saved = ini_to_string(&ini, &game_write_options_lf()).unwrap();
+    assert_eq!(saved, content);
+}
+
+#[test]
+fn case_preserved_when_setting_via_different_casing() {
+    let mut ini = ini_from_string(
+        indoc! {"
+        [Interface]
+        Key=1
+    "},
+        &IniReadOptions::game_defaults(),
+    )
+    .unwrap();
+
+    ini.set_string(Some("interface"), "KEY", "2");
+    ini.set_string(Some("INTERFACE"), "NewKey", "3");
+
+    // Casing is kept as is, nothing is normalized to the casing
+    // used in the set calls:
+    let saved = ini_to_string(&ini, &game_write_options_lf()).unwrap();
+    assert_eq!(
+        saved,
+        indoc! {"
+        [Interface]
+        Key=2
+        NewKey=3
+    "}
+    );
+}
+
+#[test]
+fn multi_section_round_trip_stabilizes() {
+    let ini = ini_from_string(
+        indoc! {"
+        [A]
+        x=1
+        [B]
+        y=2
+    "},
+        &IniReadOptions::game_defaults(),
+    )
+    .unwrap();
+
+    // The writer normalizes section separation to a blank line:
+    let first = ini_to_string(&ini, &game_write_options_lf()).unwrap();
+    assert_eq!(
+        first,
+        indoc! {"
+        [A]
+        x=1
+
+        [B]
+        y=2
+    "}
+    );
+
+    // ... and round-trips are stable from then on:
+    let reloaded = ini_from_string(&first, &IniReadOptions::game_defaults()).unwrap();
+    let second = ini_to_string(&reloaded, &game_write_options_lf()).unwrap();
+    assert_eq!(first, second);
+}
+
+#[test]
+fn set_existing_key_keeps_its_position() {
+    let mut ini = ini_from_string(
+        indoc! {"
+        [S]
+        a=1
+        b=2
+        c=3
+    "},
+        &IniReadOptions::game_defaults(),
+    )
+    .unwrap();
+
+    ini.set_string(Some("S"), "b", "9");
+
+    // The game updates keys in place, rust-ini's set would move
+    // the key to the end of the section:
+    let saved = ini_to_string(&ini, &game_write_options_lf()).unwrap();
+    assert_eq!(
+        saved,
+        indoc! {"
+        [S]
+        a=1
+        b=9
+        c=3
+    "}
+    );
+}
+
+#[test]
+fn delete_key_removes_all_duplicates_in_first_section() {
+    let mut ini = ini_from_string(
+        indoc! {"
+        [S]
+        a=1
+        a=2
+        b=4
+    "},
+        &IniReadOptions::game_defaults(),
+    )
+    .unwrap();
+
+    ini.delete_from(Some("S"), "a");
+
+    // All duplicates in the first section must be removed, otherwise
+    // stale values would be read and written back:
+    assert!(!ini.has(Some("S"), "a"));
+    assert_eq!(ini.string(Some("S"), "b").unwrap(), "4");
+
+    let saved = ini_to_string(&ini, &game_write_options_lf()).unwrap();
+    assert_eq!(
+        saved,
+        indoc! {"
+        [S]
+        b=4
+    "}
+    );
+}
+
 /// Tests for `write_preserving_comments` (keeps comments when saving ini files).
 mod preserve_tests {
     use std::fs;

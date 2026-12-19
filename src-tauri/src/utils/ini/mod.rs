@@ -12,6 +12,7 @@ pub use preserve::write_preserving_comments;
 use std::io::BufWriter;
 
 use ini::Ini;
+use unicase::UniCase;
 
 pub trait IniAccessors {
     fn string(&self, section: Option<&str>, key: &str) -> Option<String>;
@@ -41,7 +42,7 @@ impl IniAccessors for Ini {
     }
 
     fn set_string(&mut self, section: Option<&str>, key: &str, value: &str) {
-        self.with_section(section).set(key, value);
+        set_or_update(self, section, key, value);
     }
 
     fn i32(&self, section: Option<&str>, key: &str) -> Option<i32> {
@@ -56,7 +57,7 @@ impl IniAccessors for Ini {
     }
 
     fn set_i32(&mut self, section: Option<&str>, key: &str, value: i32) {
-        self.with_section(section).set(key, value.to_string());
+        set_or_update(self, section, key, &value.to_string());
     }
 
     fn usize(&self, section: Option<&str>, key: &str) -> Option<usize> {
@@ -68,7 +69,7 @@ impl IniAccessors for Ini {
     }
 
     fn set_usize(&mut self, section: Option<&str>, key: &str, value: usize) {
-        self.with_section(section).set(key, value.to_string());
+        set_or_update(self, section, key, &value.to_string());
     }
 
     fn f32(&self, section: Option<&str>, key: &str) -> Option<f32> {
@@ -80,7 +81,7 @@ impl IniAccessors for Ini {
     }
 
     fn set_f32(&mut self, section: Option<&str>, key: &str, value: f32) {
-        self.with_section(section).set(key, value.to_string());
+        set_or_update(self, section, key, &value.to_string());
     }
 
     fn bool(&self, section: Option<&str>, key: &str) -> Option<bool> {
@@ -97,8 +98,7 @@ impl IniAccessors for Ini {
     }
 
     fn set_bool(&mut self, section: Option<&str>, key: &str, value: bool) {
-        self.with_section(section)
-            .set(key, if value { "1" } else { "0" });
+        set_or_update(self, section, key, if value { "1" } else { "0" });
     }
 
     fn list(&self, section: Option<&str>, key: &str, sep: &str) -> Option<Vec<String>> {
@@ -113,12 +113,31 @@ impl IniAccessors for Ini {
     }
 
     fn set_list(&mut self, section: Option<&str>, key: &str, sep: &str, value: Vec<String>) {
-        self.with_section(section).set(key, value.join(sep));
+        set_or_update(self, section, key, &value.join(sep));
     }
 
     fn has(&self, section: Option<&str>, key: &str) -> bool {
         self.get_from(section, key).is_some()
     }
+}
+
+/// Updates the first occurrence of `key` in the first matching section in place,
+/// preserving its position and any following duplicates (like the game does).
+/// Appends the key to the first matching section if it doesn't exist yet.
+///
+/// rust-ini's `set` collapses duplicate keys into one and moves the key to the
+/// end of the section, which doesn't match how the game updates ini files.
+/// The key comparison uses the same case-insensitive matching as reads.
+fn set_or_update(ini: &mut Ini, section: Option<&str>, key: &str, value: &str) {
+    if let Some(properties) = ini.section_mut(section) {
+        for (k, v) in properties.iter_mut() {
+            if UniCase::<&str>::from(k) == UniCase::<&str>::from(key) {
+                *v = value.to_string();
+                return;
+            }
+        }
+    }
+    ini.with_section(section).set(key, value);
 }
 
 pub trait IniWriterExt {
