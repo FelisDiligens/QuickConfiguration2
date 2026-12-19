@@ -1004,6 +1004,68 @@ mod preserve_tests {
     }
 
     #[test]
+    fn ini_to_file_replaces_the_file_without_leaving_temporary_files() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("Fallout76Prefs.ini");
+        fs::write(&path, "[Display]\r\niSize W=1920\r\n").unwrap();
+
+        let mut ini = ini_from_string(
+            "[Display]\niSize W=1920\n",
+            &IniReadOptions::game_defaults(),
+        )
+        .unwrap();
+        ini.set_i32(Some("Display"), "iSize W", 2560);
+
+        ini_to_file(&ini, &path, &preserve_options_lf()).unwrap();
+
+        let mut entries: Vec<String> = fs::read_dir(dir.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        entries.sort();
+        assert_eq!(entries, ["Fallout76Prefs.ini"]);
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            indoc! {"
+        [Display]
+        iSize W=2560
+    "}
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn ini_to_file_writes_through_symlinks() {
+        use std::os::unix::fs::symlink;
+
+        let dir = tempdir().unwrap();
+        let target = dir.path().join("Fallout76Prefs.ini");
+        let link = dir.path().join("Fallout76Prefs.ini.link");
+        fs::write(&target, "").unwrap();
+        symlink(&target, &link).unwrap();
+
+        let mut ini = Ini::new();
+        ini.set_string(Some("A"), "key1", "1");
+
+        ini_to_file(&ini, &link, &IniWriteOptions::default()).unwrap();
+
+        // The link is kept, the file it points to was written:
+        assert!(
+            fs::symlink_metadata(&link)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert_eq!(
+            fs::read_to_string(&target).unwrap(),
+            indoc! {"
+        [A]
+        key1=1
+    "}
+        );
+    }
+
+    #[test]
     fn preserve_comments_in_ini() {
         let original = indoc! {"
         ; header

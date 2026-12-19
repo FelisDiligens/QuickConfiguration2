@@ -10,8 +10,15 @@ use ini::Ini;
 
 use super::helpers::{escape_windows_path_separators, strip_newlines};
 use super::preserve::merge;
+use crate::utils::fs_util;
 
 /// Options for reading ini files, see [`ini_from_file`] and [`ini_from_string`].
+///
+/// Caveat: rust-ini parses quoted values (`key="value"` reads as `value`) and
+/// the writers never add the quotes back, so saving turns it into `key=value`.
+/// Accepted because no ini file of the game quotes values, and disabling
+/// quoting on parsing would break typed reads of quoted numbers (`i32`,
+/// `bool`, ...) and truncate quoted values at a `;` or `#`.
 #[derive(Debug, Clone, Default)]
 pub struct IniReadOptions {
     /// Calls [`escape_windows_path_separators`] on the input before parsing,
@@ -173,6 +180,10 @@ pub fn ini_from_string<S: AsRef<str>>(
 /// read and the values are merged into it, keeping its comments, blank lines
 /// and key order (see [`ini_to_string_preserve`]). If the file doesn't exist
 /// or can't be read, falls back to a plain write.
+///
+/// The file is written atomically (temporary file + rename), so an interrupted
+/// write can't leave a truncated ini file behind. Symlinks are written through
+/// instead of being replaced by a regular file.
 pub fn ini_to_file<P: AsRef<Path>>(
     ini: &Ini,
     path: P,
@@ -180,28 +191,32 @@ pub fn ini_to_file<P: AsRef<Path>>(
 ) -> std::io::Result<()> {
     let path = path.as_ref();
 
-    if options.preserve_comments {
+    let content = if options.preserve_comments {
         match fs::read_to_string(path) {
-            Ok(original) => {
-                let merged = ini_to_string_preserve(ini, &original, options)
-                    .map_err(std::io::Error::other)?;
-                return fs::write(path, merged);
-            }
+            Ok(original) => ini_to_string_preserve(ini, &original, options),
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
                 log::trace!("Creating '{}' without comments to preserve", path.display());
+                ini_to_string(ini, options)
             }
             Err(err) => {
                 log::warn!(
                     "Couldn't read '{}' to preserve its comments: {err}",
                     path.display()
                 );
+                ini_to_string(ini, options)
             }
         }
+    } else {
+        ini_to_string(ini, options)
+    }?;
+
+    // write_atomic renames a temporary file over the target, which would swap a
+    // symlink for a regular file instead of updating the file it points to.
+    if fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
+        return fs::write(path, content);
     }
 
-    let file = fs::File::create(path)?;
-    let mut writer = BufWriter::new(file);
-    write_to_writer(ini, &mut writer, options)
+    fs_util::write_atomic(path, content)
 }
 
 /// Serializes an ini to a string, applying the given [`IniWriteOptions`].
@@ -209,11 +224,16 @@ pub fn ini_to_file<P: AsRef<Path>>(
 /// Always renders plain, ignoring [`IniWriteOptions::preserve_comments`],
 /// since there is no original text to merge into. Use
 /// [`ini_to_string_preserve`] to keep the comments of an existing text.
-pub fn ini_to_string(ini: &Ini, options: &IniWriteOptions) -> anyhow::Result<String> {
+///
+/// Fails with [`std::io::ErrorKind::InvalidData`] if the rendered bytes aren't
+/// valid UTF-8 (rust-ini writes the strings it was given, so this shouldn't
+/// happen in practice).
+pub fn ini_to_string(ini: &Ini, options: &IniWriteOptions) -> std::io::Result<String> {
     let mut buf = BufWriter::new(Vec::new());
     write_to_writer(ini, &mut buf, options)?;
     let bytes = buf.into_inner()?;
-    Ok(String::from_utf8(bytes)?)
+    String::from_utf8(bytes)
+        .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))
 }
 
 /// Renders `ini` and merges the values into `original`, keeping its comments,
@@ -240,7 +260,7 @@ pub fn ini_to_string_preserve(
     ini: &Ini,
     original: &str,
     options: &IniWriteOptions,
-) -> anyhow::Result<String> {
+) -> std::io::Result<String> {
     if !options.preserve_comments {
         return ini_to_string(ini, options);
     }

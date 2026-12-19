@@ -33,7 +33,7 @@ struct ParsedSection {
 ///
 /// Duplicate keys and sections are merged per occurrence: the first original
 /// occurrence gets the first rendered value, and so on (like the game does).
-pub fn merge(original: &str, rendered: &str, newline: &str) -> String {
+pub(crate) fn merge(original: &str, rendered: &str, newline: &str) -> String {
     // rust-ini cannot parse a UTF-8 BOM, so it is stripped on read (see
     // ini_from_string); strip it here as well so the first line is still
     // recognized. The output is written without a BOM.

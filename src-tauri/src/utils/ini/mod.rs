@@ -5,8 +5,11 @@ mod helpers;
 mod io;
 mod preserve;
 
-pub use helpers::*;
-pub use io::*;
+pub use helpers::{escape_windows_path_separators, strip_newlines};
+pub use io::{
+    EscapePolicy, IniReadOptions, IniWriteOptions, LineSeparator, ini_from_file, ini_from_string,
+    ini_to_file, ini_to_string, ini_to_string_preserve,
+};
 
 use std::io::BufWriter;
 
