@@ -189,7 +189,7 @@ describe("useTweak", () => {
     });
   };
 
-  // Advances the fake timers, e.g. to fire the 5s debounced ini save
+  // Advances the fake timers, e.g. to fire the debounced ini save
   // without waiting for it in real time.
   const advanceTimers = async (ms: number) => {
     await act(async () => {
@@ -257,7 +257,7 @@ describe("useTweak", () => {
     });
   });
 
-  it("ini should save debounced", async () => {
+  it("should save immediately when a value is set", async () => {
     const mockedIniGetInt = vi.mocked(commands.iniGetInt);
     const mockedIniSetInt = vi.mocked(commands.iniSetInt);
     const mockedIniSave = vi.mocked(commands.iniSave);
@@ -282,17 +282,15 @@ describe("useTweak", () => {
       setter(10);
     });
     expect(mockedIniSetInt).toHaveBeenCalledTimes(1);
-    expect(mockedIniSave).not.toHaveBeenCalled();
-
-    await advanceTimers(4999);
-    expect(mockedIniSave).not.toHaveBeenCalled();
-    await advanceTimers(1);
     expect(mockedIniSave).toHaveBeenCalledTimes(1);
     expect(mockedIniSave).toHaveBeenCalledWith(
       FIRST_INI_PATH,
       "Fallout76",
       true,
     );
+
+    await advanceTimers(300);
+    expect(mockedIniSave).toHaveBeenCalledTimes(1);
   });
 
   it("should fall back to the default value when the getter returns null", async () => {
@@ -485,8 +483,8 @@ describe("useTweak", () => {
     });
   });
 
-  describe("debounced saving", () => {
-    it("should save only once when the value is set multiple times in quick succession", async () => {
+  describe("saving on change", () => {
+    it("should save immediately and coalesce further changes into one trailing save", async () => {
       installIniBackend({ "Prefs|MAIN|iSharedValue": 1 });
       const mockedIniSetInt = vi.mocked(commands.iniSetInt);
       const mockedIniSave = vi.mocked(commands.iniSave);
@@ -507,12 +505,12 @@ describe("useTweak", () => {
       expect(mockedIniSetInt).toHaveBeenCalledTimes(3);
       const [value] = hook.result.current;
       expect(value).toBe(4);
-      expect(mockedIniSave).not.toHaveBeenCalled();
-
-      await advanceTimers(4999);
-      expect(mockedIniSave).not.toHaveBeenCalled();
-      await advanceTimers(1);
       expect(mockedIniSave).toHaveBeenCalledTimes(1);
+
+      await advanceTimers(299);
+      expect(mockedIniSave).toHaveBeenCalledTimes(1);
+      await advanceTimers(1);
+      expect(mockedIniSave).toHaveBeenCalledTimes(2);
     });
 
     it("should store the save error in errorAtom when saving fails", async () => {
@@ -531,14 +529,6 @@ describe("useTweak", () => {
         const [, setter] = hook.result.current;
         setter(2);
       });
-      expect(mockedIniSave).not.toHaveBeenCalled();
-
-      // Flush the pending save via unmount: use-debounce only hands out the
-      // save promise on flush(), so this path attaches a .catch in time and
-      // the test doesn't end with an unhandled rejection.
-      act(() => {
-        hook.unmount();
-      });
       await flushAsync();
       expect(mockedIniSave).toHaveBeenCalledTimes(1);
       expect(getDefaultStore().get(errorAtom)).toBe(saveError);
@@ -546,7 +536,7 @@ describe("useTweak", () => {
   });
 
   describe("lifecycle", () => {
-    it("should flush a pending save when the hook unmounts", async () => {
+    it("should flush the coalesced save when the hook unmounts", async () => {
       installIniBackend({ "Prefs|MAIN|iSharedValue": 1 });
       const mockedIniSave = vi.mocked(commands.iniSave);
 
@@ -560,15 +550,16 @@ describe("useTweak", () => {
       await act(async () => {
         const [, setter] = hook.result.current;
         setter(2);
+        setter(3);
       });
-      expect(mockedIniSave).not.toHaveBeenCalled();
+      expect(mockedIniSave).toHaveBeenCalledTimes(1);
 
       act(() => {
         hook.unmount();
       });
       await flushAsync();
-      expect(mockedIniSave).toHaveBeenCalledTimes(1);
-      expect(mockedIniSave).toHaveBeenCalledWith(
+      expect(mockedIniSave).toHaveBeenCalledTimes(2);
+      expect(mockedIniSave).toHaveBeenLastCalledWith(
         FIRST_INI_PATH,
         "Fallout76",
         true,
@@ -592,7 +583,7 @@ describe("useTweak", () => {
       expect(mockedIniSave).not.toHaveBeenCalled();
     });
 
-    it("should flush a pending save when the window is about to close", async () => {
+    it("should flush the coalesced save when the window is about to close", async () => {
       installIniBackend({ "Prefs|MAIN|iSharedValue": 1 });
       const mockedIniSave = vi.mocked(commands.iniSave);
 
@@ -607,18 +598,19 @@ describe("useTweak", () => {
       await act(async () => {
         const [, setter] = hook.result.current;
         setter(2);
+        setter(3);
       });
-      expect(mockedIniSave).not.toHaveBeenCalled();
+      expect(mockedIniSave).toHaveBeenCalledTimes(1);
 
       await act(async () => {
         await Promise.all(
           windowCloseState.listeners.map((listener) => listener()),
         );
       });
-      expect(mockedIniSave).toHaveBeenCalledTimes(1);
+      expect(mockedIniSave).toHaveBeenCalledTimes(2);
     });
 
-    it("should cancel the pending save and reload the value when the profile changes", async () => {
+    it("should cancel the coalesced save and reload the value when the profile changes", async () => {
       installIniBackend({ "Prefs|MAIN|iSharedValue": 1 });
       const mockedIniSetInt = vi.mocked(commands.iniSetInt);
       const mockedIniSave = vi.mocked(commands.iniSave);
@@ -636,7 +628,12 @@ describe("useTweak", () => {
         setter(2);
       });
       expect(mockedIniSetInt).toHaveBeenCalledTimes(1);
-      expect(mockedIniSave).not.toHaveBeenCalled();
+      expect(mockedIniSave).toHaveBeenCalledTimes(1);
+      expect(mockedIniSave).toHaveBeenCalledWith(
+        FIRST_INI_PATH,
+        "Fallout76",
+        true,
+      );
 
       await act(async () => {
         useProfilesStore.getState().setStore({ selected: SECOND_PROFILE_KEY });
@@ -644,15 +641,15 @@ describe("useTweak", () => {
       expect(intGetCallsFor("iSharedValue")).toBeGreaterThan(getCallsBefore);
 
       await advanceTimers(6000);
-      expect(mockedIniSave).not.toHaveBeenCalled();
+      expect(mockedIniSave).toHaveBeenCalledTimes(1);
 
       await act(async () => {
         const [, setter] = hook.result.current;
         setter(3);
       });
-      await advanceTimers(5000);
-      expect(mockedIniSave).toHaveBeenCalledTimes(1);
-      expect(mockedIniSave).toHaveBeenCalledWith(
+      await advanceTimers(300);
+      expect(mockedIniSave).toHaveBeenCalledTimes(2);
+      expect(mockedIniSave).toHaveBeenLastCalledWith(
         SECOND_INI_PATH,
         "Fallout76",
         true,
