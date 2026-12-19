@@ -1,9 +1,15 @@
 #[cfg(test)]
 pub mod tests;
 
+mod helpers;
+mod io;
 mod preserve;
 
+pub use helpers::*;
+pub use io::*;
 pub use preserve::write_preserving_comments;
+
+use std::io::BufWriter;
 
 use ini::Ini;
 
@@ -115,27 +121,20 @@ impl IniAccessors for Ini {
     }
 }
 
-// https://github.com/zonyitoo/rust-ini/issues/130
-/// Fixes issue #130 (Windows Path \ gets lost after parsing) for rust-ini,
-/// by simply replacing all occurrences of `\` with `\\`.
-/// Use this function before calling `Ini::load_from_str`.
-pub fn escape_windows_path_separators<S: AsRef<str>>(s: S) -> String {
-    let mut result = String::with_capacity(s.as_ref().len());
-    for line in s.as_ref().lines() {
-        if line.trim().contains("=") {
-            let mut splits = line.splitn(2, "=");
-            if let Some(_key) = splits.next()
-                && let Some(value) = splits.next()
-            {
-                let transformed_value = value.replace(r"\", r"\\");
-                let transformed_line = line.replacen(value, &transformed_value, 1);
-                result.push_str(&transformed_line);
-                result.push('\n');
-                continue;
-            }
-        }
-        result.push_str(line);
-        result.push('\n');
+pub trait IniWriterExt {
+    fn write_to_string(&self) -> anyhow::Result<String>;
+    fn write_to_string_opt(&self, options: ini::WriteOption) -> anyhow::Result<String>;
+}
+
+impl IniWriterExt for Ini {
+    fn write_to_string(&self) -> anyhow::Result<String> {
+        self.write_to_string_opt(ini::WriteOption::default())
     }
-    result
+
+    fn write_to_string_opt(&self, options: ini::WriteOption) -> anyhow::Result<String> {
+        let mut buf = BufWriter::new(Vec::new());
+        self.write_to_opt(&mut buf, options)?;
+        let bytes = buf.into_inner()?;
+        Ok(String::from_utf8(bytes)?)
+    }
 }

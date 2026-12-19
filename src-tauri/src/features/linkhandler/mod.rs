@@ -21,8 +21,6 @@ use duct::cmd;
 #[cfg(target_os = "linux")]
 use indoc::indoc;
 #[cfg(target_os = "linux")]
-use ini::Ini;
-#[cfg(target_os = "linux")]
 use itertools::Itertools;
 #[cfg(target_os = "linux")]
 use tap::TapFallible;
@@ -33,7 +31,9 @@ use crate::features::linkhandler::error::NXMError;
 #[cfg(target_os = "linux")]
 use crate::utils::fs_util;
 #[cfg(target_os = "linux")]
-use crate::utils::ini::IniAccessors;
+use crate::utils::ini::{
+    IniAccessors, IniReadOptions, IniWriteOptions, ini_from_file, ini_to_file,
+};
 #[cfg(target_os = "linux")]
 use crate::utils::paths::get_executable_path;
 
@@ -104,7 +104,7 @@ pub fn register<S: AsRef<str>>(protocol: S) -> Result<(), NXMError> {
 
         let mime_type = format!("x-scheme-handler/{}", protocol.as_ref());
 
-        if let Ok(mut desktop_file) = Ini::load_from_file(&target_file) {
+        if let Ok(mut desktop_file) = ini_from_file(&target_file, &IniReadOptions::default()) {
             let mut change = false;
             let section = Some("Desktop Entry");
 
@@ -125,7 +125,7 @@ pub fn register<S: AsRef<str>>(protocol: S) -> Result<(), NXMError> {
 
             // if any property has changed, rewrite the .desktop file
             if change {
-                desktop_file.write_to_file(&target_file)?;
+                ini_to_file(&desktop_file, &target_file, &IniWriteOptions::default())?;
                 log::trace!("Rewrote {target_file:?}");
             }
         } else {
@@ -196,20 +196,20 @@ pub fn unregister<S: AsRef<str>>(protocol: S) -> Result<(), NXMError> {
 
         // Remove from ~/.config/mimeapps.list:
         let mimeapps_path = dirs::config_dir().unwrap().join("mimeapps.list");
-        let mut mimeapps = Ini::load_from_file(&mimeapps_path)?;
+        let mut mimeapps = ini_from_file(&mimeapps_path, &IniReadOptions::default())?;
         if let Some(value) = mimeapps.string(Some("Default Applications"), &scheme)
             && value == desktop_file_name
             && mimeapps
                 .delete_from(Some("Default Applications"), &scheme)
                 .is_some()
         {
-            mimeapps.write_to_file(&mimeapps_path)?;
+            ini_to_file(&mimeapps, &mimeapps_path, &IniWriteOptions::default())?;
             log::trace!("Rewrote {mimeapps_path:?}");
         }
 
         // Remove the .desktop file or at least remove from the MimeType list:
         let desktop_file_path = applications_folder.join(&desktop_file_name);
-        if let Ok(mut desktop_ini) = Ini::load_from_file(&desktop_file_path)
+        if let Ok(mut desktop_ini) = ini_from_file(&desktop_file_path, &IniReadOptions::default())
             && let Some(mime_types) = desktop_ini.list(Some("Desktop Entry"), "MimeType", ";")
         {
             let has_other_mimetypes = mime_types.iter().any(|mime_type| *mime_type != scheme);
@@ -229,7 +229,11 @@ pub fn unregister<S: AsRef<str>>(protocol: S) -> Result<(), NXMError> {
                         .unique()
                         .collect(),
                 );
-                desktop_ini.write_to_file(&desktop_file_path)?;
+                ini_to_file(
+                    &desktop_ini,
+                    &desktop_file_path,
+                    &IniWriteOptions::default(),
+                )?;
                 log::trace!("Rewrote {desktop_file_path:?}");
             }
         }
