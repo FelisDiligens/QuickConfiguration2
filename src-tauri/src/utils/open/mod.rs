@@ -1,6 +1,50 @@
+#[cfg(all(test, target_os = "linux"))]
+mod tests;
+
 /// The expectations are global, therefore tests using `fs_util` need to be synchronized.
 #[cfg(test)]
 pub static MOCK_MUTEX: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[cfg(target_os = "linux")]
+const APPIMAGE_REMOVED_ENV_VARS: [&str; 24] = [
+    "APPDIR",
+    "APPIMAGE",
+    "ARGV0",
+    "OWD",
+    "APPIMAGE_BUNDLE_XDG_OPEN",
+    "LD_LIBRARY_PATH",
+    "LD_PRELOAD",
+    "GDK_PIXBUF_MODULE_FILE",
+    "GIO_MODULE_DIR",
+    "GI_TYPELIB_PATH",
+    "GSETTINGS_SCHEMA_DIR",
+    "GST_PLUGIN_SYSTEM_PATH_1_0",
+    "GST_PLUGIN_SYSTEM_PATH",
+    "GTK_DATA_PREFIX",
+    "GTK_EXE_PREFIX",
+    "GTK_IM_MODULE_FILE",
+    "GTK_PATH",
+    "GTK_THEME",
+    "PERLLIB",
+    "PYTHONHOME",
+    "PYTHONPATH",
+    "QT_PLUGIN_PATH",
+    "TEXTDOMAINDIR",
+    "TEXTDOMAIN",
+];
+
+/// Removes the path entries that live inside `appdir`, keeping the rest.
+#[cfg(target_os = "linux")]
+fn without_appdir_paths(
+    value: Option<&std::ffi::OsStr>,
+    appdir: &std::path::Path,
+) -> Option<std::ffi::OsString> {
+    let value = value?;
+    let paths = std::env::split_paths(value)
+        .filter(|path| !path.starts_with(appdir))
+        .collect::<Vec<_>>();
+    std::env::join_paths(paths).ok()
+}
 
 #[cfg_attr(test, mockall::automock, allow(unused))]
 mod inner {
@@ -8,20 +52,11 @@ mod inner {
 
     use cfg_if::cfg_if;
 
+    #[cfg(target_os = "linux")]
+    use super::{APPIMAGE_REMOVED_ENV_VARS, without_appdir_paths};
+
     #[cfg(not(target_os = "windows"))]
     use duct::cmd;
-
-    #[cfg(target_os = "linux")]
-    fn without_appimage_paths(
-        variable: &str,
-        appdir: &std::path::Path,
-    ) -> Option<std::ffi::OsString> {
-        let value = std::env::var_os(variable)?;
-        let paths = std::env::split_paths(&value)
-            .filter(|path| !path.starts_with(appdir))
-            .collect::<Vec<_>>();
-        std::env::join_paths(paths).ok()
-    }
 
     #[cfg(target_os = "windows")]
     use windows::{
@@ -73,32 +108,7 @@ mod inner {
                         cmd!("xdg-open", path)
                     };
 
-                    for variable in [
-                        "APPDIR",
-                        "APPIMAGE",
-                        "ARGV0",
-                        "OWD",
-                        "APPIMAGE_BUNDLE_XDG_OPEN",
-                        "LD_LIBRARY_PATH",
-                        "LD_PRELOAD",
-                        "GDK_PIXBUF_MODULE_FILE",
-                        "GIO_MODULE_DIR",
-                        "GI_TYPELIB_PATH",
-                        "GSETTINGS_SCHEMA_DIR",
-                        "GST_PLUGIN_SYSTEM_PATH_1_0",
-                        "GST_PLUGIN_SYSTEM_PATH",
-                        "GTK_DATA_PREFIX",
-                        "GTK_EXE_PREFIX",
-                        "GTK_IM_MODULE_FILE",
-                        "GTK_PATH",
-                        "GTK_THEME",
-                        "PERLLIB",
-                        "PYTHONHOME",
-                        "PYTHONPATH",
-                        "QT_PLUGIN_PATH",
-                        "TEXTDOMAINDIR",
-                        "TEXTDOMAIN",
-                    ] {
+                    for variable in APPIMAGE_REMOVED_ENV_VARS {
                         command = command.env_remove(variable);
                     }
 
@@ -106,8 +116,11 @@ mod inner {
                     // them with hard-coded defaults; remove only entries inside APPDIR.
                     if let Some(appdir) = appdir {
                         for variable in ["PATH", "XDG_DATA_DIRS"] {
-                            if let Some(value) = without_appimage_paths(variable, &appdir) {
-                                command = command.env(variable, value);
+                            if let Some(value) = std::env::var_os(variable)
+                                && let Some(filtered) =
+                                    without_appdir_paths(Some(&value), &appdir)
+                            {
+                                command = command.env(variable, filtered);
                             }
                         }
                     }
