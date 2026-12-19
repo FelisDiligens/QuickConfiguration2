@@ -26,10 +26,13 @@ pub fn legacy_parse_options() -> ini::ParseOption {
 }
 
 /// Write options used when saving the game's ini files.
+///
+/// Line breaks inside keys, values and section names are stripped so a value
+/// can never span lines and corrupt the file on the next load.
 pub fn game_write_options() -> ini::WriteOption {
     ini::WriteOption {
         line_separator: ini::LineSeparator::CRLF,
-        escape_policy: ini::EscapePolicy::Nothing,
+        escape_policy: ini::EscapePolicy::StripLineBreaks,
         ..Default::default()
     }
 }

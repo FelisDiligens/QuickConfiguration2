@@ -607,3 +607,20 @@ fn value_ending_in_backslash_roundtrip() {
         "the line after a trailing backslash must survive the round-trip"
     );
 }
+
+#[test]
+fn line_breaks_are_stripped_when_saving() {
+    // Game ini values must stay on a single line: line breaks inside keys,
+    // values and section names are stripped on save so the written file
+    // remains parseable.
+    let mut conf = Ini::new();
+    conf.set_string(Some("Display"), "sValue", "line1\nline2\r\nline3");
+
+    let written = conf.write_to_string_opt(game_write_options_lf()).unwrap();
+    assert_eq!(written, "[Display]\nsValue=line1line2line3\n");
+
+    // Reloading and saving again is stable
+    let reloaded = Ini::load_from_str_opt(&written, game_parse_options()).unwrap();
+    let rewritten = reloaded.write_to_string_opt(game_write_options_lf()).unwrap();
+    assert_eq!(rewritten, written);
+}

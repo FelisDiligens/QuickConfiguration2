@@ -66,6 +66,14 @@ use unicase::UniCase;
 pub enum EscapePolicy {
     /// Escape absolutely nothing (dangerous)
     Nothing,
+    /// Escape nothing, but strip carriage returns and line feeds.
+    ///
+    /// Like `Nothing`, but `\r` and `\n` are removed from the output entirely.
+    /// This keeps every key and value on a single line so the written file
+    /// stays parseable even if a value contains line breaks. Note that this
+    /// silently drops the line breaks on save; the round-trip is stable
+    /// afterwards.
+    StripLineBreaks,
     /// Only escape the most necessary things.
     /// This means backslashes, control characters (codepoints U+0000 to U+001F), and delete (U+007F).
     /// Quotes (single or double) are not escaped.
@@ -91,7 +99,7 @@ pub enum EscapePolicy {
 
 impl EscapePolicy {
     fn escape_basics(self) -> bool {
-        self != EscapePolicy::Nothing
+        !matches!(self, EscapePolicy::Nothing | EscapePolicy::StripLineBreaks)
     }
 
     fn escape_reserved(self) -> bool {
@@ -163,6 +171,10 @@ fn escape_str_multiline(s: &str, policy: EscapePolicy, multiline_indent: bool) -
     let mut indent = false;
 
     for c in s.chars() {
+        // StripLineBreaks removes line breaks entirely instead of writing them
+        if policy == EscapePolicy::StripLineBreaks && (c == '\r' || c == '\n') {
+            continue;
+        }
         // Handle indentation for multiline
         // tab should be inserted before the nex char after the
         // line break
@@ -3883,5 +3895,63 @@ mod fork_tests {
         let ini = Ini::load_from_str_opt("[A]\r\npath=C:\\Games\\\r\nother=9\r\n", opt).unwrap();
         assert_eq!(ini.get_from(Some("A"), "path"), Some("C:\\Games\\"));
         assert_eq!(ini.get_from(Some("A"), "other"), Some("9"));
+    }
+
+    fn strip_line_breaks_write_opts() -> WriteOption {
+        WriteOption {
+            line_separator: LineSeparator::LF,
+            escape_policy: EscapePolicy::StripLineBreaks,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn strip_line_breaks_policy_removes_line_breaks() {
+        let mut ini = Ini::new();
+        ini.set_to(
+            Some("A"),
+            "key".to_string(),
+            "line1\nline2\r\nline3\rlast".to_string(),
+        );
+        let mut buf = Vec::new();
+        ini.write_to_opt(&mut buf, strip_line_breaks_write_opts())
+            .unwrap();
+        let output = String::from_utf8(buf).unwrap();
+        assert_eq!(output, "[A]\nkey=line1line2line3last\n");
+
+        // Reloading and saving again is stable
+        let reloaded = Ini::load_from_str(&output).unwrap();
+        assert_eq!(
+            reloaded.get_from(Some("A"), "key"),
+            Some("line1line2line3last")
+        );
+    }
+
+    #[test]
+    fn strip_line_breaks_policy_applies_to_keys_and_section_names() {
+        let mut ini = Ini::new();
+        ini.set_to(Some("A\nB"), "k\ney".to_string(), "v".to_string());
+        let mut buf = Vec::new();
+        ini.write_to_opt(&mut buf, strip_line_breaks_write_opts())
+            .unwrap();
+        assert_eq!(String::from_utf8(buf).unwrap(), "[AB]\nkey=v\n");
+    }
+
+    #[test]
+    fn nothing_policy_still_writes_line_breaks_raw() {
+        // Contrast: EscapePolicy::Nothing writes line breaks verbatim
+        let mut ini = Ini::new();
+        ini.set_to(Some("A"), "key".to_string(), "line1\nline2".to_string());
+        let mut buf = Vec::new();
+        ini.write_to_opt(
+            &mut buf,
+            WriteOption {
+                line_separator: LineSeparator::LF,
+                escape_policy: EscapePolicy::Nothing,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(String::from_utf8(buf).unwrap(), "[A]\nkey=line1\nline2\n");
     }
 }
