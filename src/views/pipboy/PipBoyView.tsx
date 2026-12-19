@@ -164,7 +164,7 @@ function SuspendedPipBoyView() {
           <ButtonRow
             center
             onClick={() =>
-              setPipboyTargetResolution({ width: 1752, height: 1200 })
+              setPipboyTargetResolution({ width: 1752, height: 1400 })
             }
           >
             {t("pipboy.setRecommendedResolution")}
@@ -173,7 +173,7 @@ function SuspendedPipBoyView() {
             center
             variant="danger"
             onClick={() =>
-              setPipboyTargetResolution({ width: 876, height: 600 })
+              setPipboyTargetResolution({ width: 876, height: 700 })
             }
           >
             {t("pipboy.resetToDefault")}
