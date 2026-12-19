@@ -164,11 +164,11 @@ class DownloadService {
       startedAt: Date.now(),
     };
     this.setState({ ongoing: [ongoing, ...this.ongoing] });
-    addToast(
-      t("mods.downloadsTab.toasts.downloadStarted"),
-      init.fileName ?? init.url,
-      "secondary",
-    );
+    addToast({
+      title: t("mods.downloadsTab.toasts.downloadStarted"),
+      text: init.fileName ?? init.url,
+      variant: "secondary",
+    });
     void this.runDownload(ongoing);
     return id;
   }
@@ -188,22 +188,22 @@ class DownloadService {
         download.source ?? null,
         download.modKey ?? null,
       );
-      addToast(
-        t("mods.downloadsTab.toasts.downloadCompleted"),
-        download.fileName ?? filePath,
-        "success",
-      );
+      addToast({
+        title: t("mods.downloadsTab.toasts.downloadCompleted"),
+        text: download.fileName ?? filePath,
+        variant: "success",
+      });
       this.setState({
         ongoing: this.ongoing.filter((d) => d.id !== download.id),
       });
     } catch (error) {
       if (isDownloadCanceled(error as AnyError)) {
         console.log(`Download ${download.id} canceled`);
-        addToast(
-          t("mods.downloadsTab.toasts.downloadCanceled"),
-          download.fileName ?? download.url,
-          "secondary",
-        );
+        addToast({
+          title: t("mods.downloadsTab.toasts.downloadCanceled"),
+          text: download.fileName ?? download.url,
+          variant: "secondary",
+        });
         this.setState({
           ongoing: this.ongoing.filter((d) => d.id !== download.id),
         });
@@ -213,11 +213,11 @@ class DownloadService {
         `Download ${download.id} failed:`,
         commandErrorToString(error as AnyError),
       );
-      addToast(
-        t("mods.downloadsTab.toasts.downloadFailed"),
-        commandErrorToString(error as AnyError),
-        "danger",
-      );
+      addToast({
+        title: t("mods.downloadsTab.toasts.downloadFailed"),
+        text: commandErrorToString(error as AnyError),
+        variant: "danger",
+      });
       this.setState({
         ongoing: this.ongoing.map((d) =>
           d.id === download.id ? { ...d, error: error as AnyError } : d,

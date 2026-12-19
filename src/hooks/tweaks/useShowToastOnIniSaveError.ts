@@ -10,11 +10,11 @@ export default function useShowToastOnIniSaveError() {
   const saveError = useAtomValue(errorAtom);
   useEffect(() => {
     if (saveError) {
-      addToast(
-        t("errors.iniSaveFailed"),
-        commandErrorToString(saveError),
-        "danger",
-      );
+      addToast({
+        title: t("errors.iniSaveFailed"),
+        text: commandErrorToString(saveError),
+        variant: "danger",
+      });
     }
   }, [saveError]);
 }

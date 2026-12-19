@@ -9,19 +9,19 @@ import { useTranslation } from "react-i18next";
 async function removeDeletedFiles() {
   try {
     const removedCount = await Downloads.cleanupDownloads();
-    addToast(
-      t("mods.downloadsTab.toasts.removedDeletedDownloads"),
-      t("mods.downloadsTab.toasts.removedDeletedDownloadsText", {
+    addToast({
+      title: t("mods.downloadsTab.toasts.removedDeletedDownloads"),
+      text: t("mods.downloadsTab.toasts.removedDeletedDownloadsText", {
         count: removedCount,
       }),
-      "success",
-    );
+      variant: "success",
+    });
   } catch (error) {
-    addToast(
-      t("mods.downloadsTab.toasts.removeDeletedDownloadsFailed"),
-      commandErrorToString(error as AnyError),
-      "danger",
-    );
+    addToast({
+      title: t("mods.downloadsTab.toasts.removeDeletedDownloadsFailed"),
+      text: commandErrorToString(error as AnyError),
+      variant: "danger",
+    });
   }
 }
 

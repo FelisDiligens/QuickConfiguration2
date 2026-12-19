@@ -99,11 +99,12 @@ export default function SettingsView() {
       await commands.iniSetReadOnly(iniPath, iniPrefix, readonly);
       _setIniAreReadOnly(readonly);
     } catch (error) {
-      addToast(
-        t("errors.anErrorOccurred"),
-        t("common.error") + ": " + commandErrorToString(error as AnyError),
-        "danger",
-      );
+      addToast({
+        title: t("errors.anErrorOccurred"),
+        text:
+          t("common.error") + ": " + commandErrorToString(error as AnyError),
+        variant: "danger",
+      });
     }
   };
   useEffect(() => {
@@ -136,16 +137,16 @@ export default function SettingsView() {
       .then((newTranslations) => {
         if (newTranslations == null) return;
         if (newTranslations.length > 0) {
-          addToast(
-            t("updates.toasts.translationsDownloaded"),
-            t("updates.toasts.translationsDownloadedText", {
+          addToast({
+            title: t("updates.toasts.translationsDownloaded"),
+            text: t("updates.toasts.translationsDownloadedText", {
               count: newTranslations.length,
               files: newTranslations.join(", "),
             }),
-            "success",
-          );
+            variant: "success",
+          });
         } else {
-          addToast(t("updates.toasts.noTranslationsDownloaded"), "");
+          addToast({ title: t("updates.toasts.noTranslationsDownloaded") });
         }
       })
       .catch(console.error);

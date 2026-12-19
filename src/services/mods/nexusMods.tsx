@@ -41,7 +41,10 @@ export async function retrieveModInfo(key: string) {
       mod.nexusFileId,
     );
 
-    addToast(t("mods.modOrderTab.toasts.infoRetrieved"), "", "success");
+    addToast({
+      title: t("mods.modOrderTab.toasts.infoRetrieved"),
+      variant: "success",
+    });
   } catch (error) {
     console.error(error);
     void errorModal({ reason: error as AnyError });
@@ -123,11 +126,10 @@ export async function retrieveModInfoAll() {
   try {
     const mods = useModsStore.getState().mods;
     if (mods.length === 0) {
-      addToast(
-        t("mods.modOrderTab.toasts.noModsToRetrieveInfo"),
-        "",
-        "secondary",
-      );
+      addToast({
+        title: t("mods.modOrderTab.toasts.noModsToRetrieveInfo"),
+        variant: "secondary",
+      });
       return false;
     }
 
@@ -140,13 +142,12 @@ export async function retrieveModInfoAll() {
       (data) => loadingModalState.update(data),
     );
 
-    addToast(
-      t("mods.modOrderTab.toasts.infoRetrievedWithCount", {
+    addToast({
+      title: t("mods.modOrderTab.toasts.infoRetrievedWithCount", {
         count: retrievedCount,
       }),
-      "",
-      "success",
-    );
+      variant: "success",
+    });
     return true;
   } catch (error) {
     console.error(error);
@@ -174,11 +175,12 @@ export async function endorseAll() {
       (data) => loadingModalState.update(data),
     );
 
-    addToast(
-      t("mods.modOrderTab.toasts.modsEndorsed", { count: endorsedCount }),
-      "",
-      "success",
-    );
+    addToast({
+      title: t("mods.modOrderTab.toasts.modsEndorsed", {
+        count: endorsedCount,
+      }),
+      variant: "success",
+    });
   } catch (error) {
     console.error(error);
     void errorModal({ reason: error as AnyError });
@@ -237,7 +239,11 @@ export async function trackModFile(key: string) {
       .getState()
       .setMod(key, (mod) => ({ ...mod, nexusFileId: file.fileId }));
 
-    addToast(t("mods.modOrderTab.toasts.fileTracked"), modfile.name, "success");
+    addToast({
+      title: t("mods.modOrderTab.toasts.fileTracked"),
+      text: modfile.name,
+      variant: "success",
+    });
   } catch (error) {
     console.error(error);
     void errorModal({ reason: error as AnyError });

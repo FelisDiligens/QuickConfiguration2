@@ -138,23 +138,23 @@ export async function deployMods() {
       const deployedCount = managedMods.mods.filter(
         (mod) => mod.enabled,
       ).length;
-      addToast(
-        t("mods.modOrderTab.toasts.modsDeployed"),
-        t("mods.modOrderTab.toasts.modsDeployedText", {
+      addToast({
+        title: t("mods.modOrderTab.toasts.modsDeployed"),
+        text: t("mods.modOrderTab.toasts.modsDeployedText", {
           count: deployedCount,
           duration,
         }),
-        "success",
-      );
+        variant: "success",
+      });
     } else {
-      addToast(
-        t("mods.modOrderTab.toasts.modsRemoved"),
-        t("mods.modOrderTab.toasts.modsRemovedText", {
+      addToast({
+        title: t("mods.modOrderTab.toasts.modsRemoved"),
+        text: t("mods.modOrderTab.toasts.modsRemovedText", {
           count: managedMods.state.length,
           duration,
         }),
-        "success",
-      );
+        variant: "success",
+      });
     }
   } catch (error) {
     console.error(error);

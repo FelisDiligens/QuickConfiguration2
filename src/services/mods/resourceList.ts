@@ -41,19 +41,19 @@ export async function addUnlistedArchives() {
     );
     useResourceListStore.getState().setResources(newResources);
 
-    addToast(
-      t("mods.resourceListTab.toasts.addedUnlistedArchives"),
-      t("mods.resourceListTab.toasts.addedUnlistedArchivesText", {
+    addToast({
+      title: t("mods.resourceListTab.toasts.addedUnlistedArchives"),
+      text: t("mods.resourceListTab.toasts.addedUnlistedArchivesText", {
         count: _.difference(newResources, resources).length,
       }),
-      "success",
-    );
+      variant: "success",
+    });
   } catch (error) {
-    addToast(
-      t("errors.anErrorOccurred"),
-      t("common.error") + ": " + commandErrorToString(error as AnyError),
-      "danger",
-    );
+    addToast({
+      title: t("errors.anErrorOccurred"),
+      text: t("common.error") + ": " + commandErrorToString(error as AnyError),
+      variant: "danger",
+    });
   }
 }
 
@@ -69,19 +69,19 @@ export async function removeNonExistantArchives() {
     );
     useResourceListStore.getState().setResources(newResources);
 
-    addToast(
-      t("mods.resourceListTab.toasts.removedNonExistantArchives"),
-      t("mods.resourceListTab.toasts.removedNonExistantArchivesText", {
+    addToast({
+      title: t("mods.resourceListTab.toasts.removedNonExistantArchives"),
+      text: t("mods.resourceListTab.toasts.removedNonExistantArchivesText", {
         count: _.difference(resources, newResources).length,
       }),
-      "success",
-    );
+      variant: "success",
+    });
   } catch (error) {
-    addToast(
-      t("errors.anErrorOccurred"),
-      t("common.error") + ": " + commandErrorToString(error as AnyError),
-      "danger",
-    );
+    addToast({
+      title: t("errors.anErrorOccurred"),
+      text: t("common.error") + ": " + commandErrorToString(error as AnyError),
+      variant: "danger",
+    });
   }
 }
 
@@ -91,18 +91,18 @@ export async function removeGameArchives() {
     const newResources = await Mods.resourceList.removeGameArchives(resources);
     useResourceListStore.getState().setResources(newResources);
 
-    addToast(
-      t("mods.resourceListTab.toasts.removedGameArchives"),
-      t("mods.resourceListTab.toasts.removedGameArchivesText", {
+    addToast({
+      title: t("mods.resourceListTab.toasts.removedGameArchives"),
+      text: t("mods.resourceListTab.toasts.removedGameArchivesText", {
         count: _.difference(resources, newResources).length,
       }),
-      "success",
-    );
+      variant: "success",
+    });
   } catch (error) {
-    addToast(
-      t("errors.anErrorOccurred"),
-      t("common.error") + ": " + commandErrorToString(error as AnyError),
-      "danger",
-    );
+    addToast({
+      title: t("errors.anErrorOccurred"),
+      text: t("common.error") + ": " + commandErrorToString(error as AnyError),
+      variant: "danger",
+    });
   }
 }

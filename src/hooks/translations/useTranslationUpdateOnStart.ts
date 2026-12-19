@@ -23,13 +23,13 @@ export function useTranslationUpdateOnStart() {
       if (!newTranslationsAvailable) return;
       const newTranslations = await translationUpdateService.update();
       if (newTranslations == null || newTranslations.length == 0) return;
-      addToast(
-        t("updates.toasts.translationsDownloaded"),
-        t("updates.toasts.translationsDownloadedText", {
+      addToast({
+        title: t("updates.toasts.translationsDownloaded"),
+        text: t("updates.toasts.translationsDownloadedText", {
           count: newTranslations.length,
           files: newTranslations.join(", "),
         }),
-      );
+      });
     }
     checkAndUpdate().catch(console.error);
   }, []);

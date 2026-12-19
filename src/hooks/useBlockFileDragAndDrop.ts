@@ -22,11 +22,11 @@ export function useBlockFileDragAndDrop() {
       )
         return;
       e.preventDefault();
-      addToast(
-        t("errors.dndWarning.title"),
-        t("errors.dndWarning.text"),
-        "warning",
-      );
+      addToast({
+        title: t("errors.dndWarning.title"),
+        text: t("errors.dndWarning.text"),
+        variant: "warning",
+      });
     }
 
     window.addEventListener("dragover", handleFileDragover);

@@ -79,7 +79,10 @@ export async function createArchive() {
       result.format,
       result.compression,
     );
-    addToast(t("mods.modOrderTab.toasts.archive2Created"), "", "success");
+    addToast({
+      title: t("mods.modOrderTab.toasts.archive2Created"),
+      variant: "success",
+    });
   } catch (error) {
     console.error(error);
     void openModal(Archive2ErrorModal, { reason: error as AnyError });
@@ -100,7 +103,10 @@ export async function extractArchive() {
       result.archivePath,
       result.destinationPath,
     );
-    addToast(t("mods.modOrderTab.toasts.archive2Extracted"), "", "success");
+    addToast({
+      title: t("mods.modOrderTab.toasts.archive2Extracted"),
+      variant: "success",
+    });
   } catch (error) {
     console.error(error);
     void openModal(Archive2ErrorModal, { reason: error as AnyError });
@@ -123,7 +129,10 @@ export async function autoPackBa2Archives() {
       result.destinationPath,
       result.tempPath,
     );
-    addToast(t("mods.modOrderTab.toasts.archive2AutoPacked"), "", "success");
+    addToast({
+      title: t("mods.modOrderTab.toasts.archive2AutoPacked"),
+      variant: "success",
+    });
   } catch (error) {
     console.error(error);
     void openModal(Archive2ErrorModal, { reason: error as AnyError });

@@ -83,11 +83,11 @@ resourceListStoreSync.onLoadRejected((error) => {
 });
 resourceListStoreSync.onSaveRejected((error) => {
   console.error(`Failed to save resource list: ${commandErrorToString(error)}`);
-  addToast(
-    t("mods.resourceListTab.toasts.savingFailed"),
-    t("common.error") + ": " + commandErrorToString(error),
-    "danger",
-  );
+  addToast({
+    title: t("mods.resourceListTab.toasts.savingFailed"),
+    text: t("common.error") + ": " + commandErrorToString(error),
+    variant: "danger",
+  });
 });
 
 // TODO: Perhaps instead of reloading, invalidate the state? So it only reloads when needed e.g. when navigating back to /mods

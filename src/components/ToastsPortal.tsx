@@ -28,7 +28,7 @@ export default function ToastsPortal() {
               onClick={() => removeToast(toast.key)}
             />
           </Toast.Header>
-          <Toast.Body>{toast.text}</Toast.Body>
+          {toast.text && <Toast.Body>{toast.text}</Toast.Body>}
         </Toast>
       ))}
     </ToastContainer>

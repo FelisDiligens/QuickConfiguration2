@@ -28,14 +28,17 @@ export async function uninstallMod(key: string) {
     const update = await Mods.actions.mod.uninstall(managedMods, modsPath, key);
     updateModsStore(update);
 
-    addToast(t("mods.modOrderTab.toasts.modDeleted"), modTitle);
+    addToast({
+      title: t("mods.modOrderTab.toasts.modDeleted"),
+      text: modTitle,
+    });
   } catch (error) {
     console.error(error);
-    addToast(
-      t("mods.modOrderTab.toasts.modDeletedFailed"),
-      t("common.error") + ": " + commandErrorToString(error as AnyError),
-      "danger",
-    );
+    addToast({
+      title: t("mods.modOrderTab.toasts.modDeletedFailed"),
+      text: t("common.error") + ": " + commandErrorToString(error as AnyError),
+      variant: "danger",
+    });
   } finally {
     await loadingModalState.close();
   }

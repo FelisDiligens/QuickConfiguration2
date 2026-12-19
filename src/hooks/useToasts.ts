@@ -1,11 +1,7 @@
-import { Toast, useToastsStore } from "@/stores/toasts";
+import { AddToastOptions, useToastsStore } from "@/stores/toasts";
 
-export function addToast(
-  title: string,
-  text: string,
-  variant?: Toast["variant"],
-): string {
-  return useToastsStore.getState().addToast(title, text, variant);
+export function addToast(options: AddToastOptions): string {
+  return useToastsStore.getState().addToast(options);
 }
 
 export function useToasts() {

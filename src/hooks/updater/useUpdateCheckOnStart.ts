@@ -21,12 +21,12 @@ export function useUpdateCheckOnStart() {
       if (await commands.isDebug()) return;
       const update = await updaterService.check();
       if (update) {
-        addToast(
-          t("updates.toasts.updateAvailable"),
-          t("updates.toasts.updateAvailableText", {
+        addToast({
+          title: t("updates.toasts.updateAvailable"),
+          text: t("updates.toasts.updateAvailableText", {
             version: update?.version,
           }),
-        );
+        });
       }
     }
     checkForUpdates().catch(console.error);

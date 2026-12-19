@@ -220,15 +220,18 @@ async function installMod(
     );
     updateModsStore(update);
 
-    addToast(t("mods.modOrderTab.toasts.modInstalled"), modDetails.title);
+    addToast({
+      title: t("mods.modOrderTab.toasts.modInstalled"),
+      text: modDetails.title,
+    });
     return true;
   } catch (error) {
     console.error(error);
-    addToast(
-      t("mods.modOrderTab.toasts.modInstallFailed"),
-      t("common.error") + ": " + commandErrorToString(error as AnyError),
-      "danger",
-    );
+    addToast({
+      title: t("mods.modOrderTab.toasts.modInstallFailed"),
+      text: t("common.error") + ": " + commandErrorToString(error as AnyError),
+      variant: "danger",
+    });
     return false;
   } finally {
     await loadingModalState.close();
@@ -327,7 +330,10 @@ async function installArchives(
     );
     updateModsStore(update);
 
-    addToast(t("mods.modOrderTab.toasts.modInstalled"), modDetails.title);
+    addToast({
+      title: t("mods.modOrderTab.toasts.modInstalled"),
+      text: modDetails.title,
+    });
   } catch (error) {
     console.error(error);
     void errorModal({ reason: error as AnyError });

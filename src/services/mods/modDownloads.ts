@@ -33,11 +33,11 @@ const openFilesPageInBrowser = async (
   gameScopedId: number,
 ) => {
   const filesUrl = `https://www.nexusmods.com/${gameDomain}/mods/${gameScopedId}?tab=files`;
-  addToast(
-    t("mods.modOrderTab.toasts.openingFilesPage"),
-    filesUrl,
-    "secondary",
-  );
+  addToast({
+    title: t("mods.modOrderTab.toasts.openingFilesPage"),
+    text: filesUrl,
+    variant: "secondary",
+  });
   await open(filesUrl);
 };
 

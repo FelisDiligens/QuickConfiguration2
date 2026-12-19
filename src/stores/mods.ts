@@ -260,11 +260,11 @@ modsStoreSync.onSaveResolved(() => {
   console.log("Mods store saved.");
 });
 modsStoreSync.onSaveRejected((error) => {
-  addToast(
-    t("mods.modOrderTab.toasts.savingFailed"),
-    t("common.error") + ": " + commandErrorToString(error),
-    "danger",
-  );
+  addToast({
+    title: t("mods.modOrderTab.toasts.savingFailed"),
+    text: t("common.error") + ": " + commandErrorToString(error),
+    variant: "danger",
+  });
 });
 
 // TODO: Perhaps instead of reloading, invalidate the state? So it only reloads when needed e.g. when navigating back to /mods
