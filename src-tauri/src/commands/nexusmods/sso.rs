@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use tap::TapFallible;
 use tauri::{
     AppHandle, Emitter, Listener,
     async_runtime::{self, spawn},
@@ -37,7 +38,10 @@ pub fn nexusmods_login_via_sso(app: AppHandle) -> CommandResult<()> {
     // When receiving an "sso-abort" event, send via cancellation signal:
     let abort_event_listener = app.once(SSO_ABORT_EVENT, move |_| {
         spawn(async move {
-            cancel_tx.send(true).await.unwrap();
+            let _ = cancel_tx
+                .send(true)
+                .await
+                .tap_err(|e| log::error!("Couldn't forward abort to SSO login: {e}"));
         });
     });
 
@@ -46,17 +50,21 @@ pub fn nexusmods_login_via_sso(app: AppHandle) -> CommandResult<()> {
         match nexusmods::sso::sso_login(None, cancel_rx).await {
             Ok(SSOLoginResult::ApiKey(api_key)) => {
                 log::trace!("NexusMods Login – API Key received");
-                app.emit(SSO_UPDATE_EVENT, SSOUpdate::ApiKey(api_key))
-                    .unwrap()
+                let _ = app
+                    .emit(SSO_UPDATE_EVENT, SSOUpdate::ApiKey(api_key))
+                    .tap_err(|e| log::error!("Couldn't send SSO update event: {e}"));
             }
             Ok(SSOLoginResult::Canceled) => {
                 log::trace!("NexusMods Login – canceled");
-                app.emit(SSO_UPDATE_EVENT, SSOUpdate::Canceled).unwrap()
+                let _ = app
+                    .emit(SSO_UPDATE_EVENT, SSOUpdate::Canceled)
+                    .tap_err(|e| log::error!("Couldn't send SSO update event: {e}"));
             }
             Err(err) => {
                 log::error!("NexusMods Login – failed: {err}");
-                app.emit(SSO_UPDATE_EVENT, SSOUpdate::Error(err.to_string()))
-                    .unwrap()
+                let _ = app
+                    .emit(SSO_UPDATE_EVENT, SSOUpdate::Error(err.to_string()))
+                    .tap_err(|e| log::error!("Couldn't send SSO update event: {e}"));
             }
         };
 

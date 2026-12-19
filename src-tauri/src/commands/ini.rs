@@ -17,6 +17,13 @@ use crate::utils::fs_util;
 use crate::utils::ini::IniAccessors;
 use crate::utils::paths::get_resources_path;
 
+/// Returns the file name of the given path as string.
+fn path_file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_default()
+}
+
 #[duplicate_item(
     ini_get_TYPE        VALUE     RETURN_TYPE;
     [ini_get_string]    [string]  [String];
@@ -32,10 +39,10 @@ pub fn ini_get_TYPE(
     key: &str,
     state: State<IniFiles>,
 ) -> Option<RETURN_TYPE> {
-    let ini = state
-        .get_file(ini_file)
-        .lock()
-        .expect("couldn't lock ini file");
+    let ini = state.get_file(ini_file).lock().unwrap_or_else(|e| {
+        log::error!("Ini file mutex was poisoned, recovering");
+        e.into_inner()
+    });
     (*ini).VALUE(section, key)
 }
 
@@ -55,20 +62,20 @@ pub fn ini_set_TYPE(
     value: TYPE,
     state: State<IniFiles>,
 ) {
-    let mut ini = state
-        .get_file(ini_file)
-        .lock()
-        .expect("couldn't lock ini file");
+    let mut ini = state.get_file(ini_file).lock().unwrap_or_else(|e| {
+        log::error!("Ini file mutex was poisoned, recovering");
+        e.into_inner()
+    });
     ini.set_VALUE(section, key, value);
 }
 
 #[tauri::command]
 #[specta::specta]
 pub fn ini_delete_key(ini_file: IniFile, section: Option<&str>, key: &str, state: State<IniFiles>) {
-    let mut ini = state
-        .get_file(ini_file)
-        .lock()
-        .expect("couldn't lock ini file");
+    let mut ini = state.get_file(ini_file).lock().unwrap_or_else(|e| {
+        log::error!("Ini file mutex was poisoned, recovering");
+        e.into_inner()
+    });
     ini.delete_from(section, key);
 }
 
@@ -80,10 +87,10 @@ pub fn ini_has_key(
     key: &str,
     state: State<IniFiles>,
 ) -> bool {
-    let ini = state
-        .get_file(ini_file)
-        .lock()
-        .expect("couldn't lock ini file");
+    let ini = state.get_file(ini_file).lock().unwrap_or_else(|e| {
+        log::error!("Ini file mutex was poisoned, recovering");
+        e.into_inner()
+    });
     ini.has(section, key)
 }
 
@@ -137,32 +144,25 @@ pub fn _ini_load(
     *main_lock = Ini::load_from_file(&main_path)
         .tap_err(|err| log::error!("Couldn't load or parse {ini_prefix}.ini: {err}"))
         .map_err(|err| match err {
-            ini::Error::Parse(err) => Into::<CommandError>::into(err)
-                .with_file_name(main_path.file_name().unwrap().to_string_lossy().to_string()),
+            ini::Error::Parse(err) => {
+                Into::<CommandError>::into(err).with_file_name(path_file_name(&main_path))
+            }
             _ => err.into(),
         })?;
     *prefs_lock = Ini::load_from_file(&prefs_path)
         .tap_err(|err| log::error!("Couldn't load or parse {ini_prefix}Prefs.ini: {err}"))
         .map_err(|err| match err {
-            ini::Error::Parse(err) => Into::<CommandError>::into(err).with_file_name(
-                prefs_path
-                    .file_name()
-                    .unwrap()
-                    .to_string_lossy()
-                    .to_string(),
-            ),
+            ini::Error::Parse(err) => {
+                Into::<CommandError>::into(err).with_file_name(path_file_name(&prefs_path))
+            }
             _ => err.into(),
         })?;
     *custom_lock = Ini::load_from_file(&custom_path)
         .tap_err(|err| log::error!("Couldn't load or parse {ini_prefix}Custom.ini: {err}"))
         .or_else(|err| match err {
-            ini::Error::Parse(err) => Err(Into::<CommandError>::into(err).with_file_name(
-                custom_path
-                    .file_name()
-                    .unwrap()
-                    .to_string_lossy()
-                    .to_string(),
-            )),
+            ini::Error::Parse(err) => {
+                Err(Into::<CommandError>::into(err).with_file_name(path_file_name(&custom_path)))
+            }
             _ => Ok(Default::default()),
         })?;
 

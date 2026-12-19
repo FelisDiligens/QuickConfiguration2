@@ -366,7 +366,8 @@ impl LegacyConfig {
 /// If config.ini exists, attempts to read it and returns either `Ok(Some(LegacyConfig))` or `Err(anyhow::Error)`.
 /// If the file doesn't exist, returns `Ok(None)`.
 pub fn get_legacy_config() -> anyhow::Result<Option<LegacyConfig>> {
-    let path = get_legacy_config_file_path().expect("get the legacy config file path");
+    let path = get_legacy_config_file_path()
+        .ok_or_else(|| anyhow::anyhow!("Couldn't get the legacy config file path"))?;
     if !path.exists() {
         Ok(None)
     } else {

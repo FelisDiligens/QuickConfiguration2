@@ -17,7 +17,8 @@ use tap::TapFallible;
 use models::Settings;
 
 pub fn get_settings() -> Result<Settings> {
-    let path = get_config_file_path().expect("get the settings file path");
+    let path =
+        get_config_file_path().ok_or_else(|| anyhow!("Couldn't get the settings file path"))?;
     if !path.exists() {
         Ok(Settings::new())
     } else {
@@ -30,7 +31,8 @@ pub fn get_settings() -> Result<Settings> {
 /// If (and only if) the new config.json doesn't exist yet, load the legacy config.ini and transfer settings to the new app.
 /// Otherwise behaves the same as `get_settings`.
 pub fn get_settings_with_legacy_migration() -> Result<Settings> {
-    let path = get_config_file_path().expect("get the settings file path");
+    let path =
+        get_config_file_path().ok_or_else(|| anyhow!("Couldn't get the settings file path"))?;
     if !path.exists() {
         let legacy_config = get_legacy_config()
             .tap_err(|e| log::error!("Couldn't load legacy config.ini: {e}"))

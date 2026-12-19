@@ -19,7 +19,7 @@ pub fn get_export_path() -> Result<PathBuf> {
     // Find project path:
     let project_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .expect("couldn't get parent of src-tauri");
+        .ok_or_else(|| anyhow::anyhow!("couldn't get parent of src-tauri"))?;
 
     // Based on project path, return export path:
     Ok(project_dir.join("src/commands/bindings.ts"))

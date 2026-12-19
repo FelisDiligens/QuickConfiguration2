@@ -52,11 +52,18 @@ impl NXMLink {
     }
 
     pub fn get_current(&self) -> Result<Option<url::Url>, NXMError> {
-        return Ok(self.current.lock().unwrap().clone());
+        let current = self.current.lock().unwrap_or_else(|e| {
+            log::error!("NXMLink mutex was poisoned, recovering");
+            e.into_inner()
+        });
+        Ok(current.clone())
     }
 
     pub fn set_current(&self, url: url::Url) -> Result<(), NXMError> {
-        let mut current = self.current.lock().unwrap();
+        let mut current = self.current.lock().unwrap_or_else(|e| {
+            log::error!("NXMLink mutex was poisoned, recovering");
+            e.into_inner()
+        });
         current.replace(url);
         Ok(())
     }
@@ -89,14 +96,17 @@ pub fn register<S: AsRef<str>>(protocol: S) -> Result<(), NXMError> {
     #[cfg(target_os = "linux")]
     {
         let bin = tauri::utils::platform::current_exe()?;
-        let file_name = format!(
-            "{}-handler.desktop",
-            bin.file_name().unwrap().to_string_lossy()
-        );
+        let bin_file_name = bin
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let file_name = format!("{}-handler.desktop", bin_file_name);
         let exec = get_executable_path()?.to_string_lossy().to_string();
         let qualified_exec = format!("\"{}\" %u", exec);
 
-        let target = dirs::data_dir().unwrap().join("applications");
+        let target = dirs::data_dir()
+            .map(|data_dir| data_dir.join("applications"))
+            .unwrap_or_default();
 
         fs::create_dir_all(&target)?;
 
@@ -184,18 +194,20 @@ pub fn unregister<S: AsRef<str>>(protocol: S) -> Result<(), NXMError> {
     #[cfg(target_os = "linux")]
     {
         // Build path to .desktop and mime files, like the plugin does:
-        let applications_folder = dirs::data_dir().unwrap().join("applications");
-        let desktop_file_name = format!(
-            "{}-handler.desktop",
-            tauri::utils::platform::current_exe()?
-                .file_name()
-                .unwrap()
-                .to_string_lossy()
-        );
+        let applications_folder = dirs::data_dir()
+            .map(|data_dir| data_dir.join("applications"))
+            .unwrap_or_default();
+        let exe_file_name = tauri::utils::platform::current_exe()?
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let desktop_file_name = format!("{}-handler.desktop", exe_file_name);
         let scheme = format!("x-scheme-handler/{}", protocol.as_ref());
 
         // Remove from ~/.config/mimeapps.list:
-        let mimeapps_path = dirs::config_dir().unwrap().join("mimeapps.list");
+        let mimeapps_path = dirs::config_dir()
+            .map(|config_dir| config_dir.join("mimeapps.list"))
+            .unwrap_or_default();
         let mut mimeapps = Ini::load_from_file(&mimeapps_path)?;
         if let Some(value) = mimeapps.string(Some("Default Applications"), &scheme)
             && value == desktop_file_name
@@ -296,13 +308,11 @@ pub fn is_registered<S: AsRef<str>>(protocol: S) -> Result<bool, NXMError> {
 
     #[cfg(target_os = "linux")]
     {
-        let file_name = format!(
-            "{}-handler.desktop",
-            tauri::utils::platform::current_exe()?
-                .file_name()
-                .unwrap()
-                .to_string_lossy()
-        );
+        let exe_file_name = tauri::utils::platform::current_exe()?
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let file_name = format!("{}-handler.desktop", exe_file_name);
 
         let output = duct::cmd!(
             "xdg-mime",

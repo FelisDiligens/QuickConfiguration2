@@ -92,8 +92,8 @@ pub fn read_archive2_from_reader<R: Read + Seek>(
             let mut b_sizes = [0u8; 8]; // Read pack and full size at once
             reader.read_exact(&mut b_sizes)?;
 
-            let pack_size = u32::from_le_bytes(b_sizes[0..4].try_into().unwrap());
-            let full_size = u32::from_le_bytes(b_sizes[4..8].try_into().unwrap());
+            let pack_size = u32::from_le_bytes([b_sizes[0], b_sizes[1], b_sizes[2], b_sizes[3]]);
+            let full_size = u32::from_le_bytes([b_sizes[4], b_sizes[5], b_sizes[6], b_sizes[7]]);
 
             if pack_size != 0 || full_size != 0 {
                 compression = Archive2Compression::Default;

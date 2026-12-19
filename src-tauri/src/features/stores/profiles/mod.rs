@@ -13,7 +13,8 @@ use std::io::Write;
 use tap::TapFallible;
 
 pub fn get_legacy_profiles() -> Result<Option<xml::Profiles>> {
-    let path = get_legacy_profiles_file_path().expect("get the legacy profiles file path");
+    let path = get_legacy_profiles_file_path()
+        .ok_or_else(|| anyhow!("Couldn't get the legacy profiles file path"))?;
     if !path.exists() {
         Ok(None)
     } else {
@@ -23,7 +24,8 @@ pub fn get_legacy_profiles() -> Result<Option<xml::Profiles>> {
 }
 
 pub fn get_profiles() -> Result<json::Profiles> {
-    let path = get_profiles_file_path().expect("get the profiles file path");
+    let path =
+        get_profiles_file_path().ok_or_else(|| anyhow!("Couldn't get the profiles file path"))?;
     if !path.exists() {
         Ok(json::Profiles::new())
     } else {
@@ -35,7 +37,8 @@ pub fn get_profiles() -> Result<json::Profiles> {
 /// If (and only if) the new profiles.json doesn't exist yet, load the legacy profiles.json and convert them to the new format.
 /// Otherwise behaves the same as `get_profiles`.
 pub fn get_profiles_with_legacy_migration() -> Result<json::Profiles> {
-    let path = get_profiles_file_path().expect("get the profiles file path");
+    let path =
+        get_profiles_file_path().ok_or_else(|| anyhow!("Couldn't get the profiles file path"))?;
     if !path.exists() {
         let legacy_profiles = get_legacy_profiles()
             .tap_err(|e| log::error!("Couldn't load legacy profiles.xml: {e}"))
@@ -57,7 +60,8 @@ pub fn get_profiles_with_legacy_migration() -> Result<json::Profiles> {
 }
 
 pub fn save_profiles(profiles: json::Profiles) -> Result<()> {
-    let path = get_profiles_file_path().expect("get the profiles file path");
+    let path =
+        get_profiles_file_path().ok_or_else(|| anyhow!("Couldn't get the profiles file path"))?;
     fs::create_dir_all(path.parent().ok_or(anyhow!("Couldn't get parent path"))?)?;
     let mut file = File::create(path)?;
     write!(file, "{}", serde_json::to_string_pretty(&profiles)?)?;

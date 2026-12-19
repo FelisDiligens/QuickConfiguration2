@@ -181,7 +181,7 @@ fn main() {
         }
     }
 
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(move |app, args, cwd| {
             log::trace!(
                 "A second instance was opened\nwith arguments: {}\nwith working directory: {}",
@@ -230,24 +230,32 @@ fn main() {
                 }
             );
             Ok(())
-        })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        });
+
+    if let Err(error) = app.run(tauri::generate_context!()) {
+        log::error!("error while running tauri application: {error}");
+    }
 }
 
 #[cfg(debug_assertions)]
 fn export_bindings(builder: &tauri_specta::Builder) {
     use specta_typescript::Typescript;
 
-    let export_path =
-        utils::bindings::get_export_path().expect("Failed to determine export path for bindings.");
+    let export_path = match utils::bindings::get_export_path() {
+        Ok(path) => path,
+        Err(error) => {
+            log::error!("Failed to determine export path for bindings: {error}");
+            return;
+        }
+    };
 
-    builder
-        .export(Typescript::default(), &export_path)
-        .expect("Failed to export TypeScript bindings.");
+    if let Err(error) = builder.export(Typescript::default(), &export_path) {
+        log::error!("Failed to export TypeScript bindings: {error}");
+    }
 
-    utils::bindings::add_skip_typecheck_directives(&export_path)
-        .expect("Failed to add typecheck ignore directives to bindings.");
+    if let Err(error) = utils::bindings::add_skip_typecheck_directives(&export_path) {
+        log::error!("Failed to add typecheck ignore directives to bindings: {error}");
+    }
 
     println!(
         "[*] Exported Typescript bindings to `{}`",
@@ -269,7 +277,7 @@ where
         .level_for("tokio_tungstenite", log::LevelFilter::Debug)
         .target(tauri_plugin_log::Target::new(
             tauri_plugin_log::TargetKind::Folder {
-                path: get_logs_path().expect("couldn't find logs path"),
+                path: get_logs_path().unwrap_or_default(),
                 file_name: None,
             },
         ))

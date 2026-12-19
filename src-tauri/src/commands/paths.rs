@@ -60,9 +60,9 @@ pub fn detect_ini_path(game_path: Option<String>) -> Option<String> {
 #[specta::specta]
 pub fn get_config_path() -> String {
     paths::get_config_path()
-        .expect("couldn't get config path")
-        .to_string_lossy()
-        .to_string()
+        .tap_none(|| log::warn!("Couldn't get config path"))
+        .map(|path| path.to_string_lossy().to_string())
+        .unwrap_or_default()
 }
 
 #[tauri::command]
