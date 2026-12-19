@@ -64,7 +64,7 @@ export interface TableColumn<TRow extends RowData, TItem = unknown> {
    */
   sortFn?: "alphanumeric" | "text" | "datetime";
   /** Custom cell renderer. Defaults to the plain selector value. */
-  cell?: (ctx: { row: TRow; value: TItem; rowIndex: number }) => ReactNode;
+  cell?: (ctx: { row: TRow; value: TItem }) => ReactNode;
   /** Custom header content. Defaults to `name`. */
   header?: ReactNode;
   /** CSS classes applied to the `<td>` element. */
@@ -390,7 +390,6 @@ export default function DataTable<TRow extends RowData, TItem = unknown>(
               return column.cell({
                 row: info.row.original,
                 value,
-                rowIndex: info.row.index,
               });
             return value == null ? "" : String(value);
           },
@@ -550,6 +549,18 @@ export default function DataTable<TRow extends RowData, TItem = unknown>(
     if (!tr || !rowId || index < 0) return;
     const row = rows[index];
 
+    // Tab traversal works from the row's focusable elements, so it is
+    // handled before the interactive-control guard below.
+    if (ev.key === "Tab") {
+      handleTabKey(ev, tr, index);
+      return;
+    }
+
+    // Interactive controls inside the row (buttons, checkboxes, links,
+    // menus, ...) handle their own keys — only the row element or a
+    // non-interactive descendant (e.g. a plain <td>) is a shortcut target.
+    if (ev.target !== tr && ev.target.closest(interactiveSelector)) return;
+
     if (ev.key === "ArrowUp" || ev.key === "ArrowDown") {
       const offset = ev.key === "ArrowUp" ? -1 : 1;
       if (ev.altKey) {
@@ -572,18 +583,6 @@ export default function DataTable<TRow extends RowData, TItem = unknown>(
       if (target) focusRow(target.id);
       return;
     }
-
-    // Tab traversal works from the row's focusable elements, so it is
-    // handled before the interactive-control guard below.
-    if (ev.key === "Tab") {
-      handleTabKey(ev, tr, index);
-      return;
-    }
-
-    // Interactive controls inside the row (buttons, checkboxes, links, ...)
-    // handle Enter/Space/Delete themselves — only the row element or a
-    // non-interactive descendant (e.g. a plain <td>) is a shortcut target.
-    if (ev.target !== tr && ev.target.closest(interactiveSelector)) return;
 
     if (ev.key === "Enter" || ev.key === " ") {
       ev.preventDefault();

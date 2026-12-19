@@ -25,6 +25,8 @@ import {
 } from "./table/cells";
 import { ModRowData, useMappedMods } from "./useMappedMods";
 
+const modRowKey = (row: ModRowData) => row.mod.key;
+
 function getDeploymentStatusTranslation(
   deploymentStatus: ModRowData["deploymentStatus"],
   t: ReturnType<typeof useTranslation>["t"],
@@ -219,7 +221,7 @@ export default function ModTable() {
         data={mappedMods}
         filter={filter}
         onFilterChange={setFilter}
-        dataKey={(row) => row.mod.key}
+        dataKey={modRowKey}
         rowReordering={{
           values: mappedMods,
           setValues: setMappedMods,

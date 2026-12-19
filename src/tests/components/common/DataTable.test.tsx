@@ -251,7 +251,34 @@ describe("<DataTable />", () => {
       expect(setValues).not.toHaveBeenCalled();
     });
 
-    it("lets nested controls handle Enter/Space/Delete themselves", () => {
+    it("does not reorder when Alt+Arrow originates from a nested control", () => {
+      const setValues = vi.fn();
+      render(
+        <DataTable
+          columns={[
+            { name: "name", selector: (row) => row.name },
+            {
+              name: "actions",
+              selector: () => "",
+              cell: () => <button type="button">ACT</button>,
+            },
+          ]}
+          data={data}
+          dataKey="id"
+          keyboardNavigation
+          rowReordering={{ values: data, setValues }}
+        />,
+      );
+      const button = screen.getAllByRole("button", { name: "ACT" })[0];
+      button.focus();
+      expect(
+        fireEvent.keyDown(button, { key: "ArrowDown", altKey: true }),
+      ).toBe(true);
+      expect(setValues).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(button);
+    });
+
+    it("lets nested controls handle their own keys", () => {
       const onRowActivate = vi.fn();
       const onRowDelete = vi.fn();
       const { container } = render(
@@ -287,6 +314,16 @@ describe("<DataTable />", () => {
       expect(fireEvent.keyDown(checkbox, { key: " " })).toBe(true);
       expect(fireEvent.keyDown(checkbox, { key: "Delete" })).toBe(true);
       expect(fireEvent.keyDown(checkbox, { key: "Backspace" })).toBe(true);
+      expect(onRowActivate).not.toHaveBeenCalled();
+      expect(onRowDelete).not.toHaveBeenCalled();
+
+      // Arrow keys and Home/End are left to nested controls as well:
+      button.focus();
+      expect(fireEvent.keyDown(button, { key: "ArrowDown" })).toBe(true);
+      expect(fireEvent.keyDown(button, { key: "ArrowUp" })).toBe(true);
+      expect(fireEvent.keyDown(button, { key: "Home" })).toBe(true);
+      expect(fireEvent.keyDown(button, { key: "End" })).toBe(true);
+      expect(document.activeElement).toBe(button);
       expect(onRowActivate).not.toHaveBeenCalled();
       expect(onRowDelete).not.toHaveBeenCalled();
 
@@ -362,7 +399,7 @@ describe("<DataTable />", () => {
           name: "name",
           selector: (row: Row) => row.name,
           filterable: true,
-          cell: ({ row }: { row: Row; value: unknown; rowIndex: number }) => {
+          cell: ({ row }: { row: Row; value: unknown }) => {
             renderCounts.set(row.id, (renderCounts.get(row.id) ?? 0) + 1);
             return <span>{row.name}</span>;
           },

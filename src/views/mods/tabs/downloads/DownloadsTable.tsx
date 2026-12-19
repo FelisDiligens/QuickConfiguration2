@@ -4,13 +4,17 @@ import {
   TableColumn,
 } from "@/components/common";
 import { formatBytes } from "@/utils";
-import { type DownloadRow } from "@/utils/downloads";
 import { css } from "@emotion/react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { deleteDownload } from "./table/actions";
 import { ActionsCell, StatusCell } from "./table/cells";
 import { DownloadRowData, useMappedDownloads } from "./useMappedDownloads";
+
+// Ongoing and completed downloads can share an id (a completed download
+// reuses its ongoing download's id), so the row kind is part of the key.
+const downloadRowKey = (row: DownloadRowData) =>
+  `${row.kind}-${row.download.id}`;
 
 export default function DownloadsTable() {
   const { t } = useTranslation();
@@ -97,9 +101,9 @@ export default function DownloadsTable() {
         data={mappedDownloads}
         filter={filter}
         onFilterChange={setFilter}
-        dataKey={(row) => row.download.id}
+        dataKey={downloadRowKey}
         keyboardNavigation
-        onRowDelete={(row: DownloadRow) => {
+        onRowDelete={(row) => {
           if (row.kind === "completed") void deleteDownload(row.download, t);
         }}
         getRowLabel={(row) => row.displayFileName}
