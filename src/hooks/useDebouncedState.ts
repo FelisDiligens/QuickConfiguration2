@@ -18,7 +18,8 @@ export function useDebouncedState<T>(
   const debouncedSetter = useDebouncedCallback(setter, wait, options);
   // Sync the cached state when the external state changes (adjust during render
   // instead of in an effect, so the UI never shows the stale value).
-  if (state !== prevState) {
+  // Object.is instead of !== so a NaN state doesn't retrigger the sync forever:
+  if (!Object.is(state, prevState)) {
     setPrevState(state);
     if (state != cachedState) setCachedState(state);
   }

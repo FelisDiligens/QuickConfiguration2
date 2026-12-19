@@ -21,6 +21,7 @@ import {
 import { updateModsStore, useModsStore } from "@/stores/mods";
 import { useProfilesStore } from "@/stores/profiles";
 import { useSettingsStore } from "@/stores/settings";
+import { parseNexusModsUrl } from "@/utils/nexusmods";
 import { css } from "@emotion/react";
 import {
   faArrowUpRightFromSquare,
@@ -593,8 +594,20 @@ export default function ModDetails() {
 
   const mod = mods[selectedModIndex];
   const state = useMemo(() => getModState(mod.key), [mod.key, getModState]);
-  const modinfo = useMemo(() => modinfos.get(mod), [modinfos, mod]);
-  const modfile = useMemo(() => modfiles.get(mod), [modfiles, mod]);
+  // `ModInfoMap.get`/`ModFilesMap.get` only read the IDs parsed from the URL
+  // (and `nexusFileId`), so the memos intentionally depend on those only:
+  const modIds = useMemo(() => parseNexusModsUrl(mod.url), [mod.url]);
+  const modinfo = useMemo(
+    () => (modIds ? modinfos.get(modIds) : undefined),
+    [modinfos, modIds],
+  );
+  const modfile = useMemo(
+    () =>
+      modIds && mod.nexusFileId
+        ? modfiles.get({ ...modIds, fileId: mod.nexusFileId })
+        : undefined,
+    [modfiles, modIds, mod.nexusFileId],
+  );
   const modImgSrc = modinfo?.pictureUrl;
 
   return (
