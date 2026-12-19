@@ -214,10 +214,20 @@ pub fn ini_to_string(ini: &Ini, options: &IniWriteOptions) -> anyhow::Result<Str
 /// Renders `ini` and merges the values into `original`, keeping its comments,
 /// blank lines and key order: changed values are replaced in place, new keys
 /// are added to their section, missing sections are appended at the end and
-/// deleted keys are removed.
+/// deleted keys and sections are removed.
+///
+/// Comments are never lost: standalone comment lines are kept as they are,
+/// and inline comments on deleted keys or section headers survive as
+/// standalone comment lines.
 ///
 /// Duplicate keys and sections are merged per occurrence: the first original
 /// occurrence gets the first rendered value, and so on (like the game does).
+///
+/// Caveat: inline comments on keys are only recognized when separated from
+/// the value by whitespace, because rust-ini parses `key=value;comment` as
+/// the value `value;comment`. The game also supports `;` directly after the
+/// value; for us such text is part of the value and is lost when the key
+/// changes.
 ///
 /// Renders plain if [`IniWriteOptions::preserve_comments`] is not set.
 /// The merge logic lives in the preserve module.

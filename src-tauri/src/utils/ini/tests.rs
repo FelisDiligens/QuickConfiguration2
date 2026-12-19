@@ -1002,4 +1002,193 @@ mod preserve_tests {
     "}
         );
     }
+
+    #[test]
+    fn preserve_comments_in_ini() {
+        let original = indoc! {"
+        ; header
+        [Display]
+        ; resolution comment
+        iSize W=1920 ; keep me
+        iSize H=1080
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_i32(Some("Display"), "iSize W", 2560);
+        ini.set_i32(Some("Display"), "iSize H", 1440);
+        ini.set_f32(Some("Display"), "fDefaultWorldFOV", 100f32);
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        ; header
+        [Display]
+        ; resolution comment
+        iSize W=2560 ; keep me
+        iSize H=1440
+        fDefaultWorldFOV=100
+    "}
+        );
+    }
+
+    #[test]
+    fn preserve_comments_when_keys_are_removed() {
+        let original = indoc! {"
+        ; header a
+        [A] ; section A inline comment
+        ; comment key1
+        key1=1 ; inline comment key1
+
+        ; header b
+        [B]
+        ; comment key2
+        key2=2 ; inline comment key2
+
+        ; header c
+        [C]
+        ; comment key3
+        key3=3 ; inline comment key3
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.delete_from(Some("B"), "key2");
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        ; header a
+        [A] ; section A inline comment
+        ; comment key1
+        key1=1 ; inline comment key1
+
+        ; header b
+        [B]
+        ; comment key2
+        ; inline comment key2
+
+        ; header c
+        [C]
+        ; comment key3
+        key3=3 ; inline comment key3
+    "}
+        );
+    }
+
+    #[test]
+    fn preserve_comments_when_sections_are_removed() {
+        let original = indoc! {"
+        ; header a
+        [A]
+        ; comment key1
+        key1=1 ; inline comment key1
+
+        ; header b
+        [B]
+        ; comment key2
+        key2=2 ; inline comment key2
+
+        ; header c
+        [C]
+        ; comment key3
+        key3=3 ; inline comment key3
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.delete(Some("B"));
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        ; header a
+        [A]
+        ; comment key1
+        key1=1 ; inline comment key1
+
+        ; header b
+        ; comment key2
+        ; inline comment key2
+
+        ; header c
+        [C]
+        ; comment key3
+        key3=3 ; inline comment key3
+    "}
+        );
+    }
+
+    #[test]
+    fn section_inline_comments_round_trip() {
+        let original = indoc! {"
+        ; header
+        [A] ; section A inline comment
+        key1=1
+    "};
+        let ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(merged, original);
+    }
+
+    #[test]
+    fn inline_comment_without_space_is_part_of_the_value() {
+        // Caveat: diverges from the game, which also supports `;` directly
+        // after the value. rust-ini only treats `;`/`#` preceded by
+        // whitespace as an inline comment, so `key=value;comment` parses
+        // as the value `value;comment`.
+        let original = indoc! {"
+        [A]
+        key1=1;comment
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        assert_eq!(ini.string(Some("A"), "key1").unwrap(), "1;comment");
+
+        // Unchanged, the value (and with it the `;comment` text) round-trips:
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+        assert_eq!(merged, original);
+
+        // On change the old value is replaced, taking the `;comment` text with it:
+        ini.set_i32(Some("A"), "key1", 2);
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+        assert_eq!(
+            merged,
+            indoc! {"
+        [A]
+        key1=2
+    "}
+        );
+    }
+
+    #[test]
+    fn section_header_forms_round_trip() {
+        // rust-ini accepts all these header forms, so the merge must
+        // recognize the same ones to keep the keys in their sections:
+        let original = indoc! {"
+        [A] ; comment
+        key1=1
+        [B];comment
+        key2=2
+        [ C ]
+        key3=3
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_i32(Some("B"), "key2", 20);
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        [A] ; comment
+        key1=1
+        [B];comment
+        key2=20
+        [ C ]
+        key3=3
+    "}
+        );
+    }
 }

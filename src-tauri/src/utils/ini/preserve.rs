@@ -5,6 +5,7 @@
 //! file I/O.
 
 use std::collections::HashMap;
+use std::collections::HashSet;
 
 struct ParsedKey {
     lookup: String,
@@ -22,12 +23,23 @@ struct ParsedSection {
 /// Merges the rendered ini text into `original`, keeping its comments,
 /// blank lines and key order: changed values are replaced in place, new keys
 /// are added to their section, missing sections are appended at the end and
-/// deleted keys are removed.
+/// deleted keys and sections are removed.
+///
+/// Comments are never lost: standalone comment lines are kept as they are,
+/// and inline comments on deleted keys or section headers survive as
+/// standalone comment lines. Section headers may carry inline comments
+/// (`[Name] ; comment`), which are preserved.
 ///
 /// Duplicate keys and sections are merged per occurrence: the first original
 /// occurrence gets the first rendered value, and so on (like the game does).
 pub fn merge(original: &str, rendered: &str, newline: &str) -> String {
     let sections = parse_rendered(rendered);
+
+    // Sections present in the rendered ini, by (lowercased name, occurrence):
+    let rendered_sections: HashSet<(Option<String>, usize)> = sections
+        .iter()
+        .map(|section| (section.lookup.clone(), section.occurrence))
+        .collect();
 
     // Rendered key occurrences per (section, key), in file order:
     let mut values: HashMap<(Option<String>, usize, String), Vec<&ParsedKey>> = HashMap::new();
@@ -52,6 +64,7 @@ pub fn merge(original: &str, rendered: &str, newline: &str) -> String {
 
     for line in original.lines() {
         let trimmed = line.trim_start();
+        let indent = &line[..line.len() - trimmed.len()];
 
         if trimmed.is_empty() {
             out.push(line.to_string());
@@ -64,12 +77,22 @@ pub fn merge(original: &str, rendered: &str, newline: &str) -> String {
             continue;
         }
 
-        if let Some(name) = section_name(line) {
+        if let Some((name, comment)) = split_section_header(line) {
             let lookup = Some(name.to_lowercase());
             let count = section_counts.entry(lookup.clone()).or_insert(0);
             current = (lookup, *count);
             *count += 1;
-            out.push(line.to_string());
+
+            if rendered_sections.contains(&current) {
+                out.push(line.to_string());
+            } else {
+                // The section was deleted: drop its header, but keep an
+                // inline comment on it as a standalone comment line.
+                log::trace!("Removing ini section '{name}' that was deleted");
+                if let Some(comment) = comment {
+                    out.push(format!("{indent}{comment}"));
+                }
+            }
             section_ends.insert(current.clone(), out.len());
             continue;
         }
@@ -89,7 +112,15 @@ pub fn merge(original: &str, rendered: &str, newline: &str) -> String {
             .get(&lookup)
             .and_then(|occurrences| occurrences.get(index))
         else {
+            // The key was deleted: drop its line, but keep an inline
+            // comment on it as a standalone comment line.
             log::trace!("Removing ini key '{}' that was deleted", key.trim());
+            let (_, comment) = split_inline_comment(rest);
+            let comment = comment.trim_start();
+            if !comment.is_empty() {
+                out.push(format!("{indent}{comment}"));
+                section_ends.insert(current.clone(), out.len());
+            }
             continue;
         };
 
@@ -192,10 +223,30 @@ fn parse_rendered(rendered: &str) -> Vec<ParsedSection> {
     sections
 }
 
-fn section_name(line: &str) -> Option<&str> {
+/// Parses a section header line like `[Name] ; comment`, accepting the same
+/// forms rust-ini accepts: optional leading whitespace, a trimmed name and
+/// an optional inline comment (`;` or `#`, with or without preceding
+/// whitespace) after the closing bracket.
+///
+/// Returns the section name and the inline comment (from the `;`/`#`
+/// onward). Lines with other trailing content after `]` are no headers:
+/// rust-ini misparses those (the rest ends up in the next key).
+fn split_section_header(line: &str) -> Option<(&str, Option<&str>)> {
     let trimmed = line.trim();
-    let inner = trimmed.strip_prefix('[')?.strip_suffix(']')?;
-    Some(inner)
+    let inner = trimmed.strip_prefix('[')?;
+    let end = inner.find(']')?;
+    let rest = inner[end + 1..].trim_start();
+    if !rest.is_empty() && !rest.starts_with(';') && !rest.starts_with('#') {
+        return None;
+    }
+    let comment = (!rest.is_empty()).then_some(rest);
+    Some((inner[..end].trim(), comment))
+}
+
+/// Returns the trimmed name of a section header line, see
+/// [`split_section_header`].
+fn section_name(line: &str) -> Option<&str> {
+    split_section_header(line).map(|(name, _)| name)
 }
 
 fn split_key_line(line: &str) -> Option<(&str, &str, &str)> {
