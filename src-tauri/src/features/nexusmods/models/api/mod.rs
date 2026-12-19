@@ -220,6 +220,23 @@ pub struct ModFiles {
 pub struct DownloadLink {
     pub name: String,
     pub short_name: String,
-    #[serde(rename = "URI")]
+    #[serde(rename = "URI", alias = "url")]
     pub uri: String,
+}
+
+/// Parses the response of the mod file version download links endpoint.
+/// The NexusMods API returns the links either as a JSON array or wrapped
+/// in an object under the `links` key.
+pub fn parse_download_links(body: &str) -> anyhow::Result<Vec<DownloadLink>> {
+    let value: serde_json::Value = serde_json::from_str(body)?;
+    let items: Vec<serde_json::Value> = match value {
+        serde_json::Value::Array(items) => items,
+        serde_json::Value::Object(map) => map
+            .get("links")
+            .and_then(serde_json::Value::as_array)
+            .cloned()
+            .ok_or_else(|| anyhow!("Unexpected download links response"))?,
+        _ => return Err(anyhow!("Unexpected download links response")),
+    };
+    Ok(serde_json::from_value(serde_json::Value::Array(items))?)
 }

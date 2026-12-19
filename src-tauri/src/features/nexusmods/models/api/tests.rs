@@ -340,3 +340,32 @@ fn test_file_category() {
     assert_eq!(FileCategory::OldVersion.to_string(), "old_version");
     assert_eq!(FileCategory::Miscellaneous.to_string(), "miscellaneous");
 }
+
+#[test]
+fn test_parse_download_links_wrapped_in_object() {
+    let test_str = indoc! {r#"
+        {
+          "links": [
+            {
+              "name": "Nexus Global Content Delivery Network",
+              "short_name": "Nexus CDN",
+              "URI": "https://cf-files.nexusmods.com/cdn/2590/546/example.zip?md5=abc"
+            }
+          ]
+        }
+    "#};
+    let result = parse_download_links(test_str);
+    assert!(result.is_ok(), "{}", result.unwrap_err());
+
+    let download_links: Vec<DownloadLink> = result.unwrap();
+    assert_eq!(download_links.len(), 1);
+    assert_eq!(
+        download_links[0].name,
+        "Nexus Global Content Delivery Network"
+    );
+    assert_eq!(download_links[0].short_name, "Nexus CDN");
+    assert_eq!(
+        download_links[0].uri,
+        "https://cf-files.nexusmods.com/cdn/2590/546/example.zip?md5=abc"
+    );
+}

@@ -227,7 +227,7 @@ impl NexusModsAPI {
 
         let body = resp.text_with_charset("utf-8").await?;
         log::trace!("Server response: {:?}", body);
-        let download_links: Vec<api::DownloadLink> = serde_json::from_str(&body)?;
+        let download_links = api::parse_download_links(&body)?;
         Ok(download_links
             .into_iter()
             .map(json::DownloadLink::from)
