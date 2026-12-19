@@ -3,7 +3,9 @@
 use indoc::indoc;
 use ini::Ini;
 
-use crate::utils::ini::{IniAccessors, IniWriterExt, game_parse_options, game_write_options};
+use crate::utils::ini::{
+    IniAccessors, IniWriterExt, game_parse_options, game_write_options, legacy_parse_options,
+};
 
 fn game_write_options_lf() -> ini::WriteOption {
     ini::WriteOption {
@@ -536,4 +538,51 @@ fn merge_duplicate_sections_preserves_comments() {
         y=2
     "#};
     assert_eq!(result, expected_result);
+}
+
+#[test]
+fn discard_duplicate_keys() {
+    // Duplicate keys are illegal in game ini files: the first value wins and
+    // later occurrences (including case variants) are discarded on parse.
+    let result = Ini::load_from_str_opt(
+        indoc! {"
+            [Gameplay]
+            uVATSGrenadeMineTargetingMode = 2
+            uVATSGrenadeMineTargetingMode = 3
+            UVATSGrenadeMineTargetingMode = 4
+        "},
+        game_parse_options(),
+    );
+    assert!(result.is_ok(), "{}", result.unwrap_err());
+
+    let conf = result.unwrap();
+    assert_eq!(
+        conf.i32(Some("Gameplay"), "uVATSGrenadeMineTargetingMode"),
+        Some(2),
+        "first occurrence wins"
+    );
+
+    // Only the surviving occurrence is written back
+    let written = conf.write_to_string_opt(game_write_options_lf()).unwrap();
+    assert_eq!(written.matches("uVATSGrenadeMineTargetingMode").count(), 1);
+}
+
+#[test]
+fn legacy_parse_options_discard_duplicate_keys() {
+    let result = Ini::load_from_str_opt(
+        indoc! {"
+            [General]
+            sVersion=1.12.9
+            sVersion=1.13.0
+        "},
+        legacy_parse_options(),
+    );
+    assert!(result.is_ok(), "{}", result.unwrap_err());
+
+    let conf = result.unwrap();
+    assert_eq!(
+        conf.string(Some("General"), "sVersion").as_deref(),
+        Some("1.12.9"),
+        "first occurrence wins"
+    );
 }

@@ -11,6 +11,7 @@ pub fn game_parse_options() -> ini::ParseOption {
         enabled_escape: false,
         enabled_preserve_comments: true,
         enabled_merge_duplicate_sections: true,
+        enabled_discard_duplicate_keys: true,
         ..Default::default()
     }
 }
@@ -19,6 +20,7 @@ pub fn game_parse_options() -> ini::ParseOption {
 pub fn legacy_parse_options() -> ini::ParseOption {
     ini::ParseOption {
         enabled_escape: false,
+        enabled_discard_duplicate_keys: true,
         ..Default::default()
     }
 }

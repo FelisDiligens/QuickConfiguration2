@@ -281,6 +281,22 @@ pub struct ParseOption {
     /// and written back by the `write_to_*` methods. Comments of removed keys or sections
     /// are kept as standalone comment lines. By default comments are discarded while parsing.
     pub enabled_preserve_comments: bool,
+
+    /// Discard duplicate keys within a section instead of appending them
+    ///
+    /// ```ini
+    /// [Section]
+    /// key = 1
+    /// key = 2
+    /// ```
+    ///
+    /// By default, a repeated key appends a new entry with the same key and only the
+    /// first one is returned by `get`. If `enabled_discard_duplicate_keys` is set to
+    /// `true`, repeated keys are discarded and the first value wins. Comments attached
+    /// to a discarded occurrence are kept and attached to the next entry instead.
+    /// The check applies per section instance: with `enabled_merge_duplicate_sections`
+    /// disabled, same-named but separate sections are not affected.
+    pub enabled_discard_duplicate_keys: bool,
 }
 
 impl Default for ParseOption {
@@ -292,6 +308,7 @@ impl Default for ParseOption {
             enabled_preserve_key_leading_whitespace: false,
             enabled_merge_duplicate_sections: false,
             enabled_preserve_comments: false,
+            enabled_discard_duplicate_keys: false,
         }
     }
 }
@@ -1687,14 +1704,31 @@ impl<'a> Parser<'a> {
                             }
                             SectionEntry::Occupied(mut o) => {
                                 // Insert into the last (current) section
-                                o.last_mut().data.append(
-                                    property_insert_key!(curkey),
-                                    Property {
-                                        value: Some(mval),
-                                        leading_lines: pending_lines,
-                                        inline_comment,
-                                    },
-                                );
+                                let props = o.last_mut();
+                                if self.opt.enabled_discard_duplicate_keys
+                                    && props
+                                        .data
+                                        .get(property_get_key!(curkey.as_str()))
+                                        .is_some()
+                                {
+                                    // Duplicate keys are illegal: keep the first occurrence and
+                                    // discard this one. Its comments go back to pending_lines so
+                                    // they stay in order and attach to the next entry (or the
+                                    // trailing lines at EOF).
+                                    self.pending_lines = pending_lines;
+                                    if let Some(comment) = inline_comment {
+                                        self.pending_lines.push(comment);
+                                    }
+                                } else {
+                                    props.data.append(
+                                        property_insert_key!(curkey),
+                                        Property {
+                                            value: Some(mval),
+                                            leading_lines: pending_lines,
+                                            inline_comment,
+                                        },
+                                    );
+                                }
                             }
                         }
                         curkey = "".into();
@@ -3694,5 +3728,120 @@ mod fork_tests {
         assert_eq!(ini.len(), 2, "deleted sections are not counted");
         assert_eq!(ini.sections().count(), 2);
         assert!(!ini.is_empty());
+    }
+
+    fn discard_opts() -> ParseOption {
+        ParseOption {
+            enabled_discard_duplicate_keys: true,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn discard_duplicate_keys_keeps_first_value() {
+        let ini = Ini::load_from_str_opt("[A]\nkey=1\nkey=2\nother=9\n", discard_opts()).unwrap();
+        let sec = ini.section(Some("A")).unwrap();
+        assert_eq!(sec.get("key"), Some("1"));
+        assert_eq!(sec.get_all("key").collect::<Vec<&str>>(), vec!["1"]);
+        assert_eq!(sec.len(), 2);
+    }
+
+    #[test]
+    fn discard_duplicate_keys_disabled_keeps_duplicates() {
+        let ini = Ini::load_from_str("[A]\nkey=1\nkey=2\n").unwrap();
+        let sec = ini.section(Some("A")).unwrap();
+        assert_eq!(sec.get_all("key").collect::<Vec<&str>>(), vec!["1", "2"]);
+    }
+
+    #[test]
+    fn discard_duplicate_keys_general_section() {
+        let ini = Ini::load_from_str_opt("key=1\nkey=2\n[A]\nx=1\n", discard_opts()).unwrap();
+        assert_eq!(ini.get_from(None::<String>, "key"), Some("1"));
+        assert_eq!(
+            ini.general_section().get_all("key").collect::<Vec<&str>>(),
+            vec!["1"]
+        );
+    }
+
+    #[test]
+    fn discard_duplicate_keys_preserves_comments() {
+        let opt = ParseOption {
+            enabled_discard_duplicate_keys: true,
+            enabled_preserve_comments: true,
+            ..Default::default()
+        };
+        let ini =
+            Ini::load_from_str_opt("[A]\n; c1\nkey=1\n; c2\nkey=2\n; c3\nother=9\n", opt).unwrap();
+        let mut buf = Vec::new();
+        ini.write_to_opt(
+            &mut buf,
+            WriteOption {
+                line_separator: LineSeparator::LF,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        // The discarded occurrence's comments stay in order and attach to the next entry
+        assert_eq!(
+            String::from_utf8(buf).unwrap(),
+            "[A]\n; c1\nkey=1\n; c2\n; c3\nother=9\n"
+        );
+    }
+
+    #[cfg(feature = "inline-comment")]
+    #[test]
+    fn discard_duplicate_keys_preserves_inline_comments() {
+        let opt = ParseOption {
+            enabled_discard_duplicate_keys: true,
+            enabled_preserve_comments: true,
+            ..Default::default()
+        };
+        let ini = Ini::load_from_str_opt(
+            "[A]\n; c1\nkey=1\n; c2\nkey=2 ; inline2\n; c3\nother=9\n",
+            opt,
+        )
+        .unwrap();
+        let mut buf = Vec::new();
+        ini.write_to_opt(
+            &mut buf,
+            WriteOption {
+                line_separator: LineSeparator::LF,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        // The inline comment of the discarded occurrence becomes a standalone line
+        assert_eq!(
+            String::from_utf8(buf).unwrap(),
+            "[A]\n; c1\nkey=1\n; c2\n; inline2\n; c3\nother=9\n"
+        );
+    }
+
+    #[test]
+    fn discard_duplicate_keys_in_merged_section() {
+        let opt = ParseOption {
+            enabled_discard_duplicate_keys: true,
+            enabled_merge_duplicate_sections: true,
+            ..Default::default()
+        };
+        let ini = Ini::load_from_str_opt("[A]\nkey=1\n[A]\nkey=2\n", opt).unwrap();
+        let sec = ini.section(Some("A")).unwrap();
+        assert_eq!(sec.get_all("key").collect::<Vec<&str>>(), vec!["1"]);
+    }
+
+    #[test]
+    fn discard_duplicate_keys_respects_section_instances() {
+        // With merging disabled, [A] exists twice as separate section instances,
+        // each with its own key: nothing is discarded.
+        let ini = Ini::load_from_str_opt("[A]\nkey=1\n[A]\nkey=2\n", discard_opts()).unwrap();
+        assert_eq!(ini.section_all(Some("A")).count(), 2);
+    }
+
+    #[cfg(feature = "case-insensitive")]
+    #[test]
+    fn discard_duplicate_keys_case_insensitive() {
+        let ini = Ini::load_from_str_opt("[A]\nkey=1\nKey=2\n", discard_opts()).unwrap();
+        let sec = ini.section(Some("A")).unwrap();
+        assert_eq!(sec.get_all("key").collect::<Vec<&str>>(), vec!["1"]);
     }
 }
