@@ -9,6 +9,7 @@ use std::path::Path;
 use ini::Ini;
 
 use super::helpers::{escape_windows_path_separators, strip_newlines};
+use super::preserve::merge;
 
 /// Options for reading ini files, see [`ini_from_file`] and [`ini_from_string`].
 #[derive(Debug, Clone, Default)]
@@ -89,7 +90,8 @@ impl From<EscapePolicy> for ini::EscapePolicy {
     }
 }
 
-/// Options for writing ini files, see [`ini_to_file`] and [`ini_to_string`].
+/// Options for writing ini files, see [`ini_to_file`], [`ini_to_string`]
+/// and [`ini_to_string_preserve`].
 #[derive(Debug, Clone, Default)]
 pub struct IniWriteOptions {
     /// Strips newlines from ini values before writing, see [`strip_newlines`].
@@ -98,28 +100,37 @@ pub struct IniWriteOptions {
     pub line_separator: LineSeparator,
     /// How characters in values are escaped, defaults to [`EscapePolicy::Basics`].
     pub escape_policy: EscapePolicy,
+    /// Merges the values into the existing text instead of rewriting it, keeping
+    /// its comments, blank lines and key order. Used by [`ini_to_file`] (merges
+    /// into the existing file) and [`ini_to_string_preserve`] (merges into the
+    /// given original text); [`ini_to_string`] always renders plain, since it
+    /// has no original text. Defaults to false.
+    pub preserve_comments: bool,
 }
 
 impl IniWriteOptions {
     /// Defaults for writing the game's ini files: CRLF line endings (Fallout 76
-    /// is a windows game), no escaping of backslashes and stripped newlines,
-    /// so windows paths survive load -> save -> load round-trips unchanged
-    /// (reading escapes the path separators, see [`IniReadOptions::game_defaults`]).
+    /// is a windows game), no escaping of backslashes, stripped newlines and
+    /// preserved comments, so windows paths and comments survive
+    /// load -> save -> load round-trips unchanged (reading escapes the path
+    /// separators, see [`IniReadOptions::game_defaults`]).
     pub fn game_defaults() -> Self {
         Self {
             strip_newlines: true,
             line_separator: LineSeparator::CRLF,
             escape_policy: EscapePolicy::Nothing,
+            preserve_comments: true,
         }
     }
 
     /// Defaults for writing the legacy v1 config.ini: LF line endings,
-    /// no escaping of backslashes and stripped newlines.
+    /// no escaping of backslashes, stripped newlines and no preserved comments.
     pub fn legacy_defaults() -> Self {
         Self {
             strip_newlines: true,
             line_separator: LineSeparator::LF,
             escape_policy: EscapePolicy::Nothing,
+            preserve_comments: false,
         }
     }
 }
@@ -152,22 +163,76 @@ pub fn ini_from_string<S: AsRef<str>>(
 }
 
 /// Writes an ini to a file, applying the given [`IniWriteOptions`].
+///
+/// If [`IniWriteOptions::preserve_comments`] is set, the existing file text is
+/// read and the values are merged into it, keeping its comments, blank lines
+/// and key order (see [`ini_to_string_preserve`]). If the file doesn't exist
+/// or can't be read, falls back to a plain write.
 pub fn ini_to_file<P: AsRef<Path>>(
     ini: &Ini,
     path: P,
     options: &IniWriteOptions,
 ) -> std::io::Result<()> {
+    let path = path.as_ref();
+
+    if options.preserve_comments {
+        match fs::read_to_string(path) {
+            Ok(original) => {
+                let merged = ini_to_string_preserve(ini, &original, options)
+                    .map_err(std::io::Error::other)?;
+                return fs::write(path, merged);
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                log::trace!("Creating '{}' without comments to preserve", path.display());
+            }
+            Err(err) => {
+                log::warn!(
+                    "Couldn't read '{}' to preserve its comments: {err}",
+                    path.display()
+                );
+            }
+        }
+    }
+
     let file = fs::File::create(path)?;
     let mut writer = BufWriter::new(file);
     write_to_writer(ini, &mut writer, options)
 }
 
 /// Serializes an ini to a string, applying the given [`IniWriteOptions`].
+///
+/// Always renders plain, ignoring [`IniWriteOptions::preserve_comments`],
+/// since there is no original text to merge into. Use
+/// [`ini_to_string_preserve`] to keep the comments of an existing text.
 pub fn ini_to_string(ini: &Ini, options: &IniWriteOptions) -> anyhow::Result<String> {
     let mut buf = BufWriter::new(Vec::new());
     write_to_writer(ini, &mut buf, options)?;
     let bytes = buf.into_inner()?;
     Ok(String::from_utf8(bytes)?)
+}
+
+/// Renders `ini` and merges the values into `original`, keeping its comments,
+/// blank lines and key order: changed values are replaced in place, new keys
+/// are added to their section, missing sections are appended at the end and
+/// deleted keys are removed.
+///
+/// Duplicate keys and sections are merged per occurrence: the first original
+/// occurrence gets the first rendered value, and so on (like the game does).
+///
+/// Renders plain if [`IniWriteOptions::preserve_comments`] is not set.
+/// The merge logic lives in the preserve module.
+pub fn ini_to_string_preserve(
+    ini: &Ini,
+    original: &str,
+    options: &IniWriteOptions,
+) -> anyhow::Result<String> {
+    if !options.preserve_comments {
+        return ini_to_string(ini, options);
+    }
+
+    let rendered = ini_to_string(ini, options)?;
+    let separator: ini::LineSeparator = options.line_separator.into();
+    Ok(merge(original, &rendered, separator.as_str()))
 }
 
 fn write_to_writer<W: Write>(

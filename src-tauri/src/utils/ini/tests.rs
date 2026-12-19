@@ -686,137 +686,320 @@ fn delete_key_removes_all_duplicates_in_first_section() {
     );
 }
 
-/// Tests for `write_preserving_comments` (keeps comments when saving ini files).
+/// Tests for `ini_to_string_preserve` and the `preserve_comments` write option.
 mod preserve_tests {
     use std::fs;
 
-    use ini::{Ini, LineSeparator, WriteOption};
+    use indoc::indoc;
+    use ini::Ini;
     use tempfile::tempdir;
 
-    use crate::utils::ini::{IniAccessors, write_preserving_comments};
+    use super::game_write_options_lf;
+    use crate::utils::ini::{
+        IniAccessors, IniReadOptions, IniWriteOptions, ini_from_string, ini_to_file, ini_to_string,
+        ini_to_string_preserve,
+    };
 
-    fn crlf_write_option() -> WriteOption {
-        WriteOption {
-            line_separator: LineSeparator::CRLF,
-            ..Default::default()
+    fn preserve_options_lf() -> IniWriteOptions {
+        IniWriteOptions {
+            preserve_comments: true,
+            ..game_write_options_lf()
         }
     }
 
     #[test]
-    fn preserving_comments_updates_a_value_in_place() {
-        let dir = tempdir().unwrap();
-        let path = dir.path().join("Fallout76Prefs.ini");
-        fs::write(
-            &path,
-            "; header\r\n[Display]\r\n; resolution comment\r\niSize W=1920 ; keep me\r\niSize H=1080\r\n",
-        )
-        .unwrap();
-
-        let mut ini = Ini::load_from_file(&path).unwrap();
+    fn updates_a_value_in_place() {
+        let original = indoc! {"
+        ; header
+        [Display]
+        ; resolution comment
+        iSize W=1920 ; keep me
+        iSize H=1080
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
         ini.set_i32(Some("Display"), "iSize W", 2560);
 
-        write_preserving_comments(&path, &ini, crlf_write_option()).unwrap();
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
 
         assert_eq!(
-            fs::read_to_string(&path).unwrap(),
-            "; header\r\n[Display]\r\n; resolution comment\r\niSize W=2560 ; keep me\r\niSize H=1080\r\n"
+            merged,
+            indoc! {"
+        ; header
+        [Display]
+        ; resolution comment
+        iSize W=2560 ; keep me
+        iSize H=1080
+    "}
         );
     }
 
     #[test]
-    fn preserving_comments_adds_new_keys_to_their_section() {
-        let dir = tempdir().unwrap();
-        let path = dir.path().join("Fallout76Prefs.ini");
-        fs::write(&path, "; top\r\n[A]\r\nkey1=1\r\n\r\n[B]\r\nkey2=2\r\n").unwrap();
+    fn adds_new_keys_to_their_section() {
+        let original = indoc! {"
+        ; top
+        [A]
+        key1=1
 
-        let mut ini = Ini::load_from_file(&path).unwrap();
+        [B]
+        key2=2
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
         ini.set_i32(Some("A"), "key3", 3);
         ini.set_i32(Some("B"), "key2", 22);
 
-        write_preserving_comments(&path, &ini, crlf_write_option()).unwrap();
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
 
         assert_eq!(
-            fs::read_to_string(&path).unwrap(),
-            "; top\r\n[A]\r\nkey1=1\r\nkey3=3\r\n\r\n[B]\r\nkey2=22\r\n"
+            merged,
+            indoc! {"
+        ; top
+        [A]
+        key1=1
+        key3=3
+
+        [B]
+        key2=22
+    "}
         );
     }
 
     #[test]
-    fn preserving_comments_adds_missing_sections_at_the_end() {
-        let dir = tempdir().unwrap();
-        let path = dir.path().join("Fallout76Prefs.ini");
-        fs::write(&path, "[A]\r\nkey1=1\r\n").unwrap();
-
-        let mut ini = Ini::load_from_file(&path).unwrap();
+    fn adds_missing_sections_at_the_end() {
+        let original = indoc! {"
+        [A]
+        key1=1
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
         ini.set_i32(Some("A"), "key1", 2);
         ini.set_i32(Some("C"), "key9", 9);
 
-        write_preserving_comments(&path, &ini, crlf_write_option()).unwrap();
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
 
         assert_eq!(
-            fs::read_to_string(&path).unwrap(),
-            "[A]\r\nkey1=2\r\n[C]\r\nkey9=9\r\n"
+            merged,
+            indoc! {"
+        [A]
+        key1=2
+        [C]
+        key9=9
+    "}
         );
     }
 
     #[test]
-    fn preserving_comments_removes_deleted_keys() {
-        let dir = tempdir().unwrap();
-        let path = dir.path().join("Fallout76Prefs.ini");
-        fs::write(&path, "[A]\r\n; note\r\nkey1=1\r\n").unwrap();
-
-        let mut ini = Ini::load_from_file(&path).unwrap();
+    fn removes_deleted_keys() {
+        let original = indoc! {"
+        [A]
+        ; note
+        key1=1
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
         ini.delete_from(Some("A"), "key1");
 
-        write_preserving_comments(&path, &ini, crlf_write_option()).unwrap();
-
-        assert_eq!(fs::read_to_string(&path).unwrap(), "[A]\r\n; note\r\n");
-    }
-
-    #[test]
-    fn preserving_comments_matches_keys_case_insensitively() {
-        let dir = tempdir().unwrap();
-        let path = dir.path().join("Fallout76Prefs.ini");
-        fs::write(&path, "[Display]\r\nisize w=1920\r\n").unwrap();
-
-        let mut ini = Ini::load_from_file(&path).unwrap();
-        ini.set_i32(Some("Display"), "iSize W", 2560);
-
-        write_preserving_comments(&path, &ini, crlf_write_option()).unwrap();
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
 
         assert_eq!(
-            fs::read_to_string(&path).unwrap(),
-            "[Display]\r\nisize w=2560\r\n"
+            merged,
+            indoc! {"
+        [A]
+        ; note
+    "}
         );
     }
 
     #[test]
-    fn preserving_comments_creates_a_missing_file() {
+    fn matches_keys_case_insensitively() {
+        let original = indoc! {"
+        [Display]
+        isize w=1920
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_i32(Some("Display"), "iSize W", 2560);
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        [Display]
+        isize w=2560
+    "}
+        );
+    }
+
+    #[test]
+    fn puts_general_keys_before_the_first_section() {
+        let original = indoc! {"
+        [A]
+        key1=1
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_string(None, "bTop", "x");
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        bTop=x
+        [A]
+        key1=1
+    "}
+        );
+    }
+
+    #[test]
+    fn merges_duplicate_keys_per_occurrence() {
+        let original = indoc! {"
+        [S]
+        ; first a
+        a=1
+        a=2
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_string(Some("S"), "a", "9");
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        [S]
+        ; first a
+        a=9
+        a=2
+    "}
+        );
+    }
+
+    #[test]
+    fn merges_duplicate_sections_per_occurrence() {
+        let original = indoc! {"
+        [S]
+        a=1
+        [S]
+        b=2
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_string(Some("S"), "b", "9");
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        [S]
+        a=1
+        b=9
+        [S]
+        b=2
+    "}
+        );
+    }
+
+    #[test]
+    fn ini_to_string_ignores_preserve_comments() {
+        let original = indoc! {"
+        ; comment
+        [A]
+        key1=1
+    "};
+        let ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+
+        let rendered = ini_to_string(&ini, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            rendered,
+            indoc! {"
+        [A]
+        key1=1
+    "}
+        );
+    }
+
+    #[test]
+    fn renders_plain_when_preserve_comments_is_off() {
+        let original = indoc! {"
+        ; comment
+        [A]
+        key1=1
+    "};
+        let ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        let options = IniWriteOptions {
+            preserve_comments: false,
+            ..game_write_options_lf()
+        };
+
+        let merged = ini_to_string_preserve(&ini, original, &options).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        [A]
+        key1=1
+    "}
+        );
+    }
+
+    #[test]
+    fn preserves_crlf_line_endings() {
+        let original = indoc! {"
+        ; header
+        [A]
+        key1=1
+    "}
+        .replace('\n', "\r\n");
+        let mut ini = ini_from_string(&original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_string(Some("A"), "key1", "2");
+
+        let merged =
+            ini_to_string_preserve(&ini, &original, &IniWriteOptions::game_defaults()).unwrap();
+
+        assert_eq!(merged, original.replace("key1=1", "key1=2"));
+    }
+
+    #[test]
+    fn creates_a_missing_file() {
         let dir = tempdir().unwrap();
         let path = dir.path().join("Fallout76Custom.ini");
 
         let mut ini = Ini::new();
-        ini.with_section(Some("A")).set("key1", "1");
+        ini.set_string(Some("A"), "key1", "1");
 
-        write_preserving_comments(&path, &ini, crlf_write_option()).unwrap();
-
-        assert_eq!(fs::read_to_string(&path).unwrap(), "[A]\r\nkey1=1\r\n");
-    }
-
-    #[test]
-    fn preserving_comments_puts_general_keys_before_the_first_section() {
-        let dir = tempdir().unwrap();
-        let path = dir.path().join("Fallout76Prefs.ini");
-        fs::write(&path, "[A]\r\nkey1=1\r\n").unwrap();
-
-        let mut ini = Ini::load_from_file(&path).unwrap();
-        ini.set_to(None::<String>, "bTop".to_string(), "x".to_string());
-
-        write_preserving_comments(&path, &ini, crlf_write_option()).unwrap();
+        ini_to_file(&ini, &path, &preserve_options_lf()).unwrap();
 
         assert_eq!(
             fs::read_to_string(&path).unwrap(),
-            "bTop=x\r\n[A]\r\nkey1=1\r\n"
+            indoc! {"
+        [A]
+        key1=1
+    "}
+        );
+    }
+
+    #[test]
+    fn ini_to_file_preserves_comments() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("Fallout76Prefs.ini");
+        let original = indoc! {"
+        ; header
+        [Display]
+        iSize W=1920 ; keep me
+    "};
+        fs::write(&path, original).unwrap();
+
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_i32(Some("Display"), "iSize W", 2560);
+
+        ini_to_file(&ini, &path, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            indoc! {"
+        ; header
+        [Display]
+        iSize W=2560 ; keep me
+    "}
         );
     }
 }

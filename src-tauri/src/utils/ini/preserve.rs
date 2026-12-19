@@ -1,9 +1,10 @@
-use std::collections::{HashMap, HashSet};
-use std::fs;
-use std::io;
-use std::path::Path;
+//! Text merging helpers for preserving comments when writing ini files.
+//! rust-ini does not store comments, so a plain write would drop them.
+//!
+//! Used by ini_to_string_preserve in the io module, which also owns the
+//! file I/O.
 
-use ini::{Ini, WriteOption};
+use std::collections::HashMap;
 
 struct ParsedKey {
     lookup: String,
@@ -14,74 +15,40 @@ struct ParsedKey {
 struct ParsedSection {
     header: String,
     lookup: Option<String>,
+    occurrence: usize,
     keys: Vec<ParsedKey>,
 }
 
-/// Writes an `Ini` to a file without dropping the comments of that file.
+/// Merges the rendered ini text into `original`, keeping its comments,
+/// blank lines and key order: changed values are replaced in place, new keys
+/// are added to their section, missing sections are appended at the end and
+/// deleted keys are removed.
 ///
-/// `rust-ini` does not keep comments in memory, so a plain write would remove
-/// every comment line and every inline comment. This function merges the
-/// in-memory values into the current file text instead: comments, blank lines
-/// and the order of the keys are kept, changed values are replaced in place,
-/// new keys are added to their section and missing sections are added at the
-/// end of the file. Deleted keys are removed from the file.
-///
-/// If the file cannot be read, the function falls back to
-/// [`Ini::write_to_file_opt`].
-pub fn write_preserving_comments<P: AsRef<Path>>(
-    path: P,
-    ini: &Ini,
-    opt: WriteOption,
-) -> io::Result<()> {
-    let path = path.as_ref();
-    let original = match fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => {
-            log::trace!("Creating '{}' without comments to preserve", path.display());
-            return ini.write_to_file_opt(path, opt);
-        }
-        Err(err) => {
-            log::warn!(
-                "Couldn't read '{}' to preserve its comments: {err}",
-                path.display()
-            );
-            return ini.write_to_file_opt(path, opt);
-        }
-    };
-
-    let rendered = render(ini, &opt)?;
-    let merged = merge(&original, &rendered);
-    fs::write(path, merged)
-}
-
-fn render(ini: &Ini, opt: &WriteOption) -> io::Result<String> {
-    let mut buffer = Vec::new();
-    ini.write_to_opt(&mut buffer, opt.clone())?;
-    String::from_utf8(buffer).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
-}
-
-fn merge(original: &str, rendered: &str) -> String {
-    let newline = if rendered.contains("\r\n") {
-        "\r\n"
-    } else {
-        "\n"
-    };
+/// Duplicate keys and sections are merged per occurrence: the first original
+/// occurrence gets the first rendered value, and so on (like the game does).
+pub fn merge(original: &str, rendered: &str, newline: &str) -> String {
     let sections = parse_rendered(rendered);
 
-    let mut values: HashMap<(Option<String>, String), String> = HashMap::new();
+    // Rendered key occurrences per (section, key), in file order:
+    let mut values: HashMap<(Option<String>, usize, String), Vec<&ParsedKey>> = HashMap::new();
     for section in &sections {
         for key in &section.keys {
-            values.insert(
-                (section.lookup.clone(), key.lookup.clone()),
-                key.value.clone(),
-            );
+            values
+                .entry((
+                    section.lookup.clone(),
+                    section.occurrence,
+                    key.lookup.clone(),
+                ))
+                .or_default()
+                .push(key);
         }
     }
 
     let mut out: Vec<String> = Vec::new();
-    let mut current: Option<String> = None;
-    let mut seen: HashSet<(Option<String>, String)> = HashSet::new();
-    let mut section_ends: HashMap<Option<String>, usize> = HashMap::new();
+    let mut current: (Option<String>, usize) = (None, 0);
+    let mut section_counts: HashMap<Option<String>, usize> = HashMap::new();
+    let mut seen: HashMap<(Option<String>, usize, String), usize> = HashMap::new();
+    let mut section_ends: HashMap<(Option<String>, usize), usize> = HashMap::new();
 
     for line in original.lines() {
         let trimmed = line.trim_start();
@@ -98,7 +65,10 @@ fn merge(original: &str, rendered: &str) -> String {
         }
 
         if let Some(name) = section_name(line) {
-            current = Some(name.to_lowercase());
+            let lookup = Some(name.to_lowercase());
+            let count = section_counts.entry(lookup.clone()).or_insert(0);
+            current = (lookup, *count);
+            *count += 1;
             out.push(line.to_string());
             section_ends.insert(current.clone(), out.len());
             continue;
@@ -110,48 +80,65 @@ fn merge(original: &str, rendered: &str) -> String {
             continue;
         };
 
-        let lookup = (current.clone(), key.trim().to_lowercase());
-        seen.insert(lookup.clone());
+        let lookup = (current.0.clone(), current.1, key.trim().to_lowercase());
+        let count = seen.entry(lookup.clone()).or_insert(0);
+        let index = *count;
+        *count += 1;
 
-        let Some(value) = values.get(&lookup) else {
+        let Some(parsed) = values
+            .get(&lookup)
+            .and_then(|occurrences| occurrences.get(index))
+        else {
             log::trace!("Removing ini key '{}' that was deleted", key.trim());
             continue;
         };
 
         let (leading_whitespace, comment) = split_inline_comment(rest);
         out.push(format!(
-            "{key}{separator}{leading_whitespace}{value}{comment}"
+            "{key}{separator}{leading_whitespace}{}{comment}",
+            parsed.value
         ));
         section_ends.insert(current.clone(), out.len());
     }
 
+    // Insert the rendered keys that don't exist in the original yet:
     let mut insertions: Vec<(usize, Vec<String>)> = Vec::new();
     let mut appended: Vec<String> = Vec::new();
 
     for section in &sections {
-        let missing: Vec<&ParsedKey> = section
-            .keys
-            .iter()
-            .filter(|key| !seen.contains(&(section.lookup.clone(), key.lookup.clone())))
-            .collect();
+        let section_id = (section.lookup.clone(), section.occurrence);
+        let mut key_occurrences: HashMap<&str, usize> = HashMap::new();
+        let mut missing: Vec<String> = Vec::new();
+
+        for key in &section.keys {
+            let count = key_occurrences.entry(key.lookup.as_str()).or_insert(0);
+            let index = *count;
+            *count += 1;
+
+            let lookup = (section_id.0.clone(), section_id.1, key.lookup.clone());
+            let consumed = seen.get(&lookup).copied().unwrap_or(0);
+            if index >= consumed {
+                missing.push(key.line.clone());
+            }
+        }
+
         if missing.is_empty() {
             continue;
         }
 
-        let lines: Vec<String> = missing.iter().map(|key| key.line.clone()).collect();
-        match (section.lookup.is_none(), section_ends.get(&section.lookup)) {
-            (true, None) => insertions.push((0, lines)),
-            (_, Some(end)) => insertions.push((*end, lines)),
-            _ => {
+        match section_ends.get(&section_id) {
+            Some(end) => insertions.push((*end, missing)),
+            None if section.lookup.is_none() => insertions.push((0, missing)),
+            None => {
                 if !section.header.is_empty() {
                     appended.push(section.header.clone());
                 }
-                appended.extend(lines);
+                appended.extend(missing);
             }
         }
     }
 
-    insertions.sort_by(|left, right| right.0.cmp(&left.0));
+    insertions.sort_by_key(|item| std::cmp::Reverse(item.0));
     for (index, lines) in insertions {
         let index = index.min(out.len());
         for (offset, line) in lines.into_iter().enumerate() {
@@ -169,14 +156,21 @@ fn parse_rendered(rendered: &str) -> Vec<ParsedSection> {
     let mut sections = vec![ParsedSection {
         header: String::new(),
         lookup: None,
+        occurrence: 0,
         keys: Vec::new(),
     }];
+    let mut section_counts: HashMap<Option<String>, usize> = HashMap::new();
 
     for line in rendered.lines() {
         if let Some(name) = section_name(line) {
+            let lookup = Some(name.to_lowercase());
+            let count = section_counts.entry(lookup.clone()).or_insert(0);
+            let occurrence = *count;
+            *count += 1;
             sections.push(ParsedSection {
                 header: line.to_string(),
-                lookup: Some(name.to_lowercase()),
+                lookup,
+                occurrence,
                 keys: Vec::new(),
             });
             continue;
@@ -205,7 +199,7 @@ fn section_name(line: &str) -> Option<&str> {
 }
 
 fn split_key_line(line: &str) -> Option<(&str, &str, &str)> {
-    let index = line.find(|character| character == '=' || character == ':')?;
+    let index = line.find(['=', ':'])?;
     let (key, rest) = line.split_at(index);
     let (separator, rest) = rest.split_at(1);
     Some((key, separator, rest))
@@ -216,12 +210,13 @@ fn split_inline_comment(rest: &str) -> (&str, &str) {
     let mut whitespace_start: Option<usize> = None;
 
     for (index, character) in rest.char_indices() {
-        if character == ' ' || character == '\t' {
+        if matches!(character, ' ' | '\t') {
             whitespace_start.get_or_insert(index);
             continue;
         }
-        if (character == ';' || character == '#') && whitespace_start.is_some() {
-            let start = whitespace_start.unwrap_or(index);
+        if matches!(character, ';' | '#')
+            && let Some(start) = whitespace_start
+        {
             return (&rest[..leading_end.min(start)], &rest[start..]);
         }
         whitespace_start = None;

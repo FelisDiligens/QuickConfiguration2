@@ -7,7 +7,6 @@ mod preserve;
 
 pub use helpers::*;
 pub use io::*;
-pub use preserve::write_preserving_comments;
 
 use std::io::BufWriter;
 
