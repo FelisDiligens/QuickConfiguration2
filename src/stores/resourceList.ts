@@ -84,6 +84,7 @@ resourceListStoreSync.onLoadRejected((error) => {
 resourceListStoreSync.onSaveRejected((error) => {
   console.error(`Failed to save resource list: ${commandErrorToString(error)}`);
   addToast({
+    key: "resourcelist-store-save-failed",
     title: t("mods.resourceListTab.toasts.savingFailed"),
     text: t("common.error") + ": " + commandErrorToString(error),
     variant: "danger",

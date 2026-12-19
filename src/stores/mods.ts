@@ -261,6 +261,7 @@ modsStoreSync.onSaveResolved(() => {
 });
 modsStoreSync.onSaveRejected((error) => {
   addToast({
+    key: "mods-store-save-failed",
     title: t("mods.modOrderTab.toasts.savingFailed"),
     text: t("common.error") + ": " + commandErrorToString(error),
     variant: "danger",

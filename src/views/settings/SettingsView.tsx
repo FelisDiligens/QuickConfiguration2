@@ -100,6 +100,7 @@ export default function SettingsView() {
       _setIniAreReadOnly(readonly);
     } catch (error) {
       addToast({
+        key: "ini-set-read-only-failed",
         title: t("errors.anErrorOccurred"),
         text:
           t("common.error") + ": " + commandErrorToString(error as AnyError),

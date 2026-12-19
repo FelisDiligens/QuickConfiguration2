@@ -23,6 +23,7 @@ export function useBlockFileDragAndDrop() {
         return;
       e.preventDefault();
       addToast({
+        key: "dnd-warning",
         title: t("errors.dndWarning.title"),
         text: t("errors.dndWarning.text"),
         variant: "warning",

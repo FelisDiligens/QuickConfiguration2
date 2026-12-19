@@ -11,6 +11,7 @@ export default function useShowToastOnIniSaveError() {
   useEffect(() => {
     if (saveError) {
       addToast({
+        key: "ini-save-failed",
         title: t("errors.iniSaveFailed"),
         text: commandErrorToString(saveError),
         variant: "danger",
