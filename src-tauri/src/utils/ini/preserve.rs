@@ -22,8 +22,9 @@ struct ParsedSection {
 
 /// Merges the rendered ini text into `original`, keeping its comments,
 /// blank lines and key order: changed values are replaced in place, new keys
-/// are added to their section, missing sections are appended at the end and
-/// deleted keys and sections are removed.
+/// are added after the last key line of their section (before any trailing
+/// comments), missing sections are appended at the end and deleted keys and
+/// sections are removed.
 ///
 /// Comments are never lost: standalone comment lines are kept as they are,
 /// and inline comments on deleted keys or section headers survive as
@@ -33,6 +34,11 @@ struct ParsedSection {
 /// Duplicate keys and sections are merged per occurrence: the first original
 /// occurrence gets the first rendered value, and so on (like the game does).
 pub fn merge(original: &str, rendered: &str, newline: &str) -> String {
+    // rust-ini cannot parse a UTF-8 BOM, so it is stripped on read (see
+    // ini_from_string); strip it here as well so the first line is still
+    // recognized. The output is written without a BOM.
+    let original = original.strip_prefix('\u{FEFF}').unwrap_or(original);
+
     let sections = parse_rendered(rendered);
 
     // Sections present in the rendered ini, by (lowercased name, occurrence):
@@ -58,6 +64,10 @@ pub fn merge(original: &str, rendered: &str, newline: &str) -> String {
 
     let mut out: Vec<String> = Vec::new();
     let mut current: (Option<String>, usize) = (None, 0);
+    // Whether the current section has seen a key line yet. Comments only
+    // advance the insertion point while this is false, so new keys land
+    // after the last key line instead of after trailing comments.
+    let mut current_has_keys = false;
     let mut section_counts: HashMap<Option<String>, usize> = HashMap::new();
     let mut seen: HashMap<(Option<String>, usize, String), usize> = HashMap::new();
     let mut section_ends: HashMap<(Option<String>, usize), usize> = HashMap::new();
@@ -73,7 +83,9 @@ pub fn merge(original: &str, rendered: &str, newline: &str) -> String {
 
         if trimmed.starts_with(';') || trimmed.starts_with('#') {
             out.push(line.to_string());
-            section_ends.insert(current.clone(), out.len());
+            if !current_has_keys {
+                section_ends.insert(current.clone(), out.len());
+            }
             continue;
         }
 
@@ -82,6 +94,7 @@ pub fn merge(original: &str, rendered: &str, newline: &str) -> String {
             let count = section_counts.entry(lookup.clone()).or_insert(0);
             current = (lookup, *count);
             *count += 1;
+            current_has_keys = false;
 
             if rendered_sections.contains(&current) {
                 out.push(line.to_string());
@@ -99,7 +112,9 @@ pub fn merge(original: &str, rendered: &str, newline: &str) -> String {
 
         let Some((key, separator, rest)) = split_key_line(line) else {
             out.push(line.to_string());
-            section_ends.insert(current.clone(), out.len());
+            if !current_has_keys {
+                section_ends.insert(current.clone(), out.len());
+            }
             continue;
         };
 
@@ -114,6 +129,7 @@ pub fn merge(original: &str, rendered: &str, newline: &str) -> String {
         else {
             // The key was deleted: drop its line, but keep an inline
             // comment on it as a standalone comment line.
+            current_has_keys = true;
             log::trace!("Removing ini key '{}' that was deleted", key.trim());
             let (_, comment) = split_inline_comment(rest);
             let comment = comment.trim_start();
@@ -124,6 +140,7 @@ pub fn merge(original: &str, rendered: &str, newline: &str) -> String {
             continue;
         };
 
+        current_has_keys = true;
         let (leading_whitespace, comment) = split_inline_comment(rest);
         out.push(format!(
             "{key}{separator}{leading_whitespace}{}{comment}",
@@ -256,9 +273,16 @@ fn split_key_line(line: &str) -> Option<(&str, &str, &str)> {
     Some((key, separator, rest))
 }
 
+/// Splits the part after the separator into leading whitespace and inline
+/// comment. Mirrors rust-ini's parsing: a `;`/`#` only starts an inline
+/// comment when a value character precedes the separating whitespace.
+/// Otherwise (e.g. `key= ; comment` with an empty value) the comment text is
+/// part of the value, and treating it as a comment here would duplicate it
+/// on the way out.
 fn split_inline_comment(rest: &str) -> (&str, &str) {
     let leading_end = rest.len() - rest.trim_start().len();
     let mut whitespace_start: Option<usize> = None;
+    let mut seen_value = false;
 
     for (index, character) in rest.char_indices() {
         if matches!(character, ' ' | '\t') {
@@ -266,10 +290,12 @@ fn split_inline_comment(rest: &str) -> (&str, &str) {
             continue;
         }
         if matches!(character, ';' | '#')
+            && seen_value
             && let Some(start) = whitespace_start
         {
             return (&rest[..leading_end.min(start)], &rest[start..]);
         }
+        seen_value = true;
         whitespace_start = None;
     }
 

@@ -146,19 +146,24 @@ pub fn ini_from_file<P: AsRef<Path>>(path: P, options: &IniReadOptions) -> Resul
 
 /// Parses an ini from a string.
 ///
+/// Strips a leading UTF-8 BOM, which rust-ini cannot parse (it would mangle
+/// the first line into a garbage key).
+///
 /// If [`IniReadOptions::escape_windows_path_separators`] is set,
 /// runs [`escape_windows_path_separators`] on the input first.
 pub fn ini_from_string<S: AsRef<str>>(
     s: S,
     options: &IniReadOptions,
 ) -> Result<Ini, ini::ParseError> {
+    let s = s.as_ref();
+    let s = s.strip_prefix('\u{FEFF}').unwrap_or(s);
     if options.escape_windows_path_separators {
         Ini::load_from_str_opt(
             &escape_windows_path_separators(s),
             ini::ParseOption::default(),
         )
     } else {
-        Ini::load_from_str_opt(s.as_ref(), ini::ParseOption::default())
+        Ini::load_from_str_opt(s, ini::ParseOption::default())
     }
 }
 

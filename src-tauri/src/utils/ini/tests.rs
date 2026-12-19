@@ -1191,4 +1191,516 @@ mod preserve_tests {
     "}
         );
     }
+
+    // --- Unchanged round-trips must reproduce the input exactly ---
+
+    #[test]
+    fn round_trip_empty_values() {
+        let original = indoc! {"
+        [A]
+        key1=
+        key3= ; comment
+        key4=1
+    "};
+        let ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+        assert_eq!(merged, original);
+
+        // Whitespace around an empty value is preserved as well:
+        let original = "[A]\nkey2 = \n";
+        let ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+        assert_eq!(merged, original);
+    }
+
+    #[test]
+    fn round_trip_empty_sections() {
+        let original = indoc! {"
+        [A]
+        key1=1
+
+        [B]
+
+        [C]
+        ; only a comment
+
+        [D]
+        key4=4
+    "};
+        let ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+        assert_eq!(merged, original);
+    }
+
+    #[test]
+    fn round_trip_colon_separator() {
+        let original = indoc! {"
+        [A]
+        key1: 1
+        key2=2
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_i32(Some("A"), "key2", 20);
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        // The original separator and spacing are kept, only values change:
+        assert_eq!(
+            merged,
+            indoc! {"
+        [A]
+        key1: 1
+        key2=20
+    "}
+        );
+    }
+
+    #[test]
+    fn round_trip_trailing_value_whitespace_is_normalized() {
+        // rust-ini trims values on parse, so trailing whitespace after a
+        // value is lost even on an unchanged round-trip. Cosmetic only,
+        // the value itself is unchanged.
+        let original = "[A]\nkey1=1 \n";
+        let ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+        assert_eq!(merged, "[A]\nkey1=1\n");
+    }
+
+    // --- Placement of new keys and sections ---
+
+    #[test]
+    fn new_key_lands_before_trailing_section_comment() {
+        let original = indoc! {"
+        [A]
+        key1=1
+        ; trailing comment of A
+
+        [B]
+        key2=2
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_i32(Some("A"), "key3", 3);
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        [A]
+        key1=1
+        key3=3
+        ; trailing comment of A
+
+        [B]
+        key2=2
+    "}
+        );
+    }
+
+    #[test]
+    fn new_key_keeps_header_comment_attached_to_next_section() {
+        let original = indoc! {"
+        [A]
+        key1=1
+
+        ; header b
+        [B]
+        key2=2
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_i32(Some("A"), "key3", 3);
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        [A]
+        key1=1
+        key3=3
+
+        ; header b
+        [B]
+        key2=2
+    "}
+        );
+    }
+
+    #[test]
+    fn new_key_in_empty_section_lands_after_its_comments() {
+        // Current behavior: the new key is inserted after the section's
+        // comment lines. The alternative would be right after the header.
+        let original = indoc! {"
+        [A]
+        ; section comment
+
+        [B]
+        key2=2
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_i32(Some("A"), "key1", 1);
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        [A]
+        ; section comment
+        key1=1
+
+        [B]
+        key2=2
+    "}
+        );
+    }
+
+    #[test]
+    fn new_section_is_appended_after_a_file_footer_comment() {
+        // Current behavior: a new section is appended at the very end,
+        // after any trailing comments, without a blank line separator.
+        let original = indoc! {"
+        [A]
+        key1=1
+        ; footer
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_i32(Some("C"), "key9", 9);
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        [A]
+        key1=1
+        ; footer
+        [C]
+        key9=9
+    "}
+        );
+    }
+
+    #[test]
+    fn new_general_key_lands_after_leading_comments() {
+        let original = indoc! {"
+        ; file header
+
+        [A]
+        key1=1
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_string(None, "bTop", "x");
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        ; file header
+        bTop=x
+
+        [A]
+        key1=1
+    "}
+        );
+    }
+
+    // Our API can only append new sections and keys, but the merge should
+    // stay sane if the rendered order ever differs from the file:
+
+    #[test]
+    fn new_section_in_rendered_middle_or_start_is_appended_at_end() {
+        let original = indoc! {"
+        [A]
+        key1=1
+        [C]
+        key3=3
+    "};
+        let mut ini = Ini::new();
+        ini.with_section(Some("B")).set("key2", "2");
+        ini.with_section(Some("A")).set("key1", "1");
+        ini.with_section(Some("C")).set("key3", "3");
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        [A]
+        key1=1
+        [C]
+        key3=3
+        [B]
+        key2=2
+    "}
+        );
+    }
+
+    #[test]
+    fn new_keys_land_at_section_end_regardless_of_rendered_position() {
+        let original = indoc! {"
+        [A]
+        key1=1
+        key3=3
+    "};
+        let mut ini = Ini::new();
+        ini.with_section(Some("A")).set("key0", "0");
+        ini.with_section(Some("A")).set("key1", "1");
+        ini.with_section(Some("A")).set("key2", "2");
+        ini.with_section(Some("A")).set("key3", "3");
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        // Missing keys are appended at the end of the section, in
+        // rendered order:
+        assert_eq!(
+            merged,
+            indoc! {"
+        [A]
+        key1=1
+        key3=3
+        key0=0
+        key2=2
+    "}
+        );
+    }
+
+    // --- Removals ---
+
+    #[test]
+    fn removed_first_and_last_sections() {
+        let original = indoc! {"
+        ; header a
+        [A]
+        key1=1
+
+        ; header b
+        [B]
+        key2=2
+
+        ; header c
+        [C]
+        key3=3
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.delete(Some("A"));
+        ini.delete(Some("C"));
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        ; header a
+
+        ; header b
+        [B]
+        key2=2
+
+        ; header c
+    "}
+        );
+    }
+
+    #[test]
+    fn removed_section_header_inline_comment_survives() {
+        // A deleted section's header comment survives as a standalone
+        // line, symmetric to deleted keys.
+        let original = indoc! {"
+        [A]
+        key1=1
+        [B] ; section b comment
+        key2=2
+        [C]
+        key3=3
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.delete(Some("B"));
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        [A]
+        key1=1
+        ; section b comment
+        [C]
+        key3=3
+    "}
+        );
+    }
+
+    #[test]
+    fn key_moved_to_another_section() {
+        let original = indoc! {"
+        [A]
+        key1=1
+        key2=2
+        [B]
+        key3=3
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.delete_from(Some("A"), "key2");
+        ini.set_i32(Some("B"), "key2", 20);
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        [A]
+        key1=1
+        [B]
+        key3=3
+        key2=20
+    "}
+        );
+    }
+
+    // --- Reordering (simulated, our API cannot reorder) ---
+
+    #[test]
+    fn reordered_sections_keep_original_layout() {
+        let original = indoc! {"
+        [A]
+        key1=1
+        [B]
+        key2=2
+    "};
+        let mut ini = Ini::new();
+        ini.with_section(Some("B")).set("key2", "20");
+        ini.with_section(Some("A")).set("key1", "10");
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        // The original layout wins, values are updated in place:
+        assert_eq!(
+            merged,
+            indoc! {"
+        [A]
+        key1=10
+        [B]
+        key2=20
+    "}
+        );
+    }
+
+    #[test]
+    fn reordered_keys_keep_original_layout() {
+        let original = indoc! {"
+        [A]
+        key1=1
+        key2=2
+        key3=3
+    "};
+        let mut ini = Ini::new();
+        ini.with_section(Some("A")).set("key3", "30");
+        ini.with_section(Some("A")).set("key1", "10");
+        ini.with_section(Some("A")).set("key2", "20");
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        [A]
+        key1=10
+        key2=20
+        key3=30
+    "}
+        );
+    }
+
+    // --- Empty values ---
+
+    #[test]
+    fn setting_and_clearing_values() {
+        let original = indoc! {"
+        [A]
+        key1=
+        key2=2
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_i32(Some("A"), "key1", 5);
+        ini.set_string(Some("A"), "key2", "");
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        [A]
+        key1=5
+        key2=
+    "}
+        );
+    }
+
+    #[test]
+    fn new_general_key_keeps_comment_attached_to_next_section() {
+        let original = indoc! {"
+        bTop=x
+        ; header a
+        [A]
+        key1=1
+    "};
+        let mut ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_string(None, "bNew", "y");
+
+        let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+
+        assert_eq!(
+            merged,
+            indoc! {"
+        bTop=x
+        bNew=y
+        ; header a
+        [A]
+        key1=1
+    "}
+        );
+    }
+
+    #[test]
+    fn round_trip_empty_value_with_inline_comment() {
+        // rust-ini only strips an inline comment when a value character
+        // precedes it, so `key= ; comment` parses as the value `; comment`.
+        // The merge mirrors that rule and round-trips all variants exactly:
+        for original in [
+            "[A]\nkey= ; comment\n",
+            "[A]\nkey=  ;  comment\n",
+            "[A]\nkey=\t; comment\n",
+            "[A]\nkey= # comment\n",
+            "[A]\nkey=1\t; comment\n",
+            "[A]\nkey=1  ;  comment\n",
+        ] {
+            let ini = ini_from_string(original, &IniReadOptions::game_defaults()).unwrap();
+            let merged = ini_to_string_preserve(&ini, original, &preserve_options_lf()).unwrap();
+            assert_eq!(merged, original, "round-trip failed for {original:?}");
+        }
+    }
+
+    #[test]
+    fn bom_is_stripped_on_read() {
+        let bom = char::from_u32(0xFEFF).unwrap();
+        let original = format!("{bom}[A]\nkey1=1\n");
+        let ini = ini_from_string(&original, &IniReadOptions::game_defaults()).unwrap();
+        assert_eq!(ini.string(Some("A"), "key1").unwrap(), "1");
+    }
+
+    #[test]
+    fn bom_round_trip_preserve() {
+        let bom = char::from_u32(0xFEFF).unwrap();
+        let original = format!("{bom}[A]\nkey1=1\n");
+        let mut ini = ini_from_string(&original, &IniReadOptions::game_defaults()).unwrap();
+        ini.set_i32(Some("A"), "key1", 2);
+
+        let merged = ini_to_string_preserve(&ini, &original, &preserve_options_lf()).unwrap();
+
+        // The output is written without a BOM, but structure and values
+        // are merged correctly:
+        assert_eq!(merged, "[A]\nkey1=2\n");
+    }
 }
