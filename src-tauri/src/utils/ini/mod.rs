@@ -1,6 +1,10 @@
 #[cfg(test)]
 pub mod tests;
 
+mod preserve;
+
+pub use preserve::write_preserving_comments;
+
 use ini::Ini;
 
 pub trait IniAccessors {

@@ -1,9 +1,12 @@
 #![cfg(test)]
 
-use indoc::indoc;
-use ini::Ini;
+use std::fs;
 
-use crate::utils::ini::{IniAccessors, escape_windows_path_separators};
+use indoc::indoc;
+use ini::{Ini, LineSeparator, WriteOption};
+use tempfile::tempdir;
+
+use crate::utils::ini::{IniAccessors, escape_windows_path_separators, write_preserving_comments};
 
 #[test]
 fn getting_i32() {
@@ -259,5 +262,130 @@ fn escape_backslashes_in_ini() {
     assert_eq!(
         conf.string(None, "path").unwrap(),
         r"C:\Users\username\Downloads"
+    );
+}
+
+fn crlf_write_option() -> WriteOption {
+    WriteOption {
+        line_separator: LineSeparator::CRLF,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn preserving_comments_updates_a_value_in_place() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("Fallout76Prefs.ini");
+    fs::write(
+        &path,
+        "; header\r\n[Display]\r\n; resolution comment\r\niSize W=1920 ; keep me\r\niSize H=1080\r\n",
+    )
+    .unwrap();
+
+    let mut ini = Ini::load_from_file(&path).unwrap();
+    ini.set_i32(Some("Display"), "iSize W", 2560);
+
+    write_preserving_comments(&path, &ini, crlf_write_option()).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "; header\r\n[Display]\r\n; resolution comment\r\niSize W=2560 ; keep me\r\niSize H=1080\r\n"
+    );
+}
+
+#[test]
+fn preserving_comments_adds_new_keys_to_their_section() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("Fallout76Prefs.ini");
+    fs::write(&path, "; top\r\n[A]\r\nkey1=1\r\n\r\n[B]\r\nkey2=2\r\n").unwrap();
+
+    let mut ini = Ini::load_from_file(&path).unwrap();
+    ini.set_i32(Some("A"), "key3", 3);
+    ini.set_i32(Some("B"), "key2", 22);
+
+    write_preserving_comments(&path, &ini, crlf_write_option()).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "; top\r\n[A]\r\nkey1=1\r\nkey3=3\r\n\r\n[B]\r\nkey2=22\r\n"
+    );
+}
+
+#[test]
+fn preserving_comments_adds_missing_sections_at_the_end() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("Fallout76Prefs.ini");
+    fs::write(&path, "[A]\r\nkey1=1\r\n").unwrap();
+
+    let mut ini = Ini::load_from_file(&path).unwrap();
+    ini.set_i32(Some("A"), "key1", 2);
+    ini.set_i32(Some("C"), "key9", 9);
+
+    write_preserving_comments(&path, &ini, crlf_write_option()).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "[A]\r\nkey1=2\r\n[C]\r\nkey9=9\r\n"
+    );
+}
+
+#[test]
+fn preserving_comments_removes_deleted_keys() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("Fallout76Prefs.ini");
+    fs::write(&path, "[A]\r\n; note\r\nkey1=1\r\n").unwrap();
+
+    let mut ini = Ini::load_from_file(&path).unwrap();
+    ini.delete_from(Some("A"), "key1");
+
+    write_preserving_comments(&path, &ini, crlf_write_option()).unwrap();
+
+    assert_eq!(fs::read_to_string(&path).unwrap(), "[A]\r\n; note\r\n");
+}
+
+#[test]
+fn preserving_comments_matches_keys_case_insensitively() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("Fallout76Prefs.ini");
+    fs::write(&path, "[Display]\r\nisize w=1920\r\n").unwrap();
+
+    let mut ini = Ini::load_from_file(&path).unwrap();
+    ini.set_i32(Some("Display"), "iSize W", 2560);
+
+    write_preserving_comments(&path, &ini, crlf_write_option()).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "[Display]\r\nisize w=2560\r\n"
+    );
+}
+
+#[test]
+fn preserving_comments_creates_a_missing_file() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("Fallout76Custom.ini");
+
+    let mut ini = Ini::new();
+    ini.with_section(Some("A")).set("key1", "1");
+
+    write_preserving_comments(&path, &ini, crlf_write_option()).unwrap();
+
+    assert_eq!(fs::read_to_string(&path).unwrap(), "[A]\r\nkey1=1\r\n");
+}
+
+#[test]
+fn preserving_comments_puts_general_keys_before_the_first_section() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("Fallout76Prefs.ini");
+    fs::write(&path, "[A]\r\nkey1=1\r\n").unwrap();
+
+    let mut ini = Ini::load_from_file(&path).unwrap();
+    ini.set_to(None::<String>, "bTop".to_string(), "x".to_string());
+
+    write_preserving_comments(&path, &ini, crlf_write_option()).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "bTop=x\r\n[A]\r\nkey1=1\r\n"
     );
 }
