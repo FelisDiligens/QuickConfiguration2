@@ -499,7 +499,6 @@ export default function ModTable() {
         hover
         size="sm"
         css={css`
-          white-space: nowrap;
           & td, & th {
             padding: 5px 10px;
             vertical-align: middle;
