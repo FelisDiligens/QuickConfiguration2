@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-const TOAST_MAX_AGE = 5000; // msec
+export const TOAST_MAX_AGE = 5000; // msec
 
 export interface Toast {
   key: string;
@@ -11,6 +11,12 @@ export interface Toast {
 }
 
 export interface AddToastOptions {
+  /**
+   * Identifies the toast. If a toast with this key already exists, all its
+   * fields (including `created`) are updated instead of adding a new toast.
+   * If omitted, a random UUID is generated and a new toast is always added.
+   */
+  key?: string;
   title: string;
   text?: string;
   variant?: Toast["variant"];
@@ -25,21 +31,32 @@ export interface ToastsStore {
 
 export const useToastsStore = create<ToastsStore>()((set, get) => ({
   toasts: [],
-  addToast: ({ title, text, variant }) => {
-    const key = crypto.randomUUID();
+  addToast: ({ key, title, text, variant }) => {
+    const toastKey = key ?? crypto.randomUUID();
+    const now = Date.now();
+    if (get().toasts.some((toast) => toast.key === toastKey)) {
+      set({
+        toasts: get().toasts.map((toast) =>
+          toast.key === toastKey
+            ? { ...toast, title, text, variant, created: now }
+            : toast,
+        ),
+      });
+      return toastKey;
+    }
     set({
       toasts: [
         ...get().toasts,
         {
-          key,
+          key: toastKey,
           title,
           text,
           variant,
-          created: Date.now(),
+          created: now,
         },
       ],
     });
-    return key;
+    return toastKey;
   },
   removeToast: (key) => {
     set({
