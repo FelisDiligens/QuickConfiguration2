@@ -62,12 +62,13 @@ export default function CameraTab() {
     usePitchZoomOutMaxDist();
 
   // Set preview picture for field of view (adjust during render; the sentinel
-  // makes this run on mount too, and a non-finite FOV keeps the previous image):
+  // makes this run on mount too, and a non-finite FOV keeps the previous image).
+  // Object.is instead of !== so a NaN value doesn't retrigger the adjust forever:
   const [fovImage, setFovImage] = useState(Fov80);
   const [prevFieldOfView, setPrevFieldOfView] = useState<number | undefined>(
     undefined,
   );
-  if (fieldOfView !== prevFieldOfView) {
+  if (!Object.is(fieldOfView, prevFieldOfView)) {
     setPrevFieldOfView(fieldOfView);
     if (_.isFinite(fieldOfView)) {
       const index = clamp(Math.floor((fieldOfView - 70) / 5), 0, 10);
@@ -80,7 +81,7 @@ export default function CameraTab() {
   const [prevViewmodelFov, setPrevViewmodelFov] = useState<number | undefined>(
     undefined,
   );
-  if (viewmodelFov !== prevViewmodelFov) {
+  if (!Object.is(viewmodelFov, prevViewmodelFov)) {
     setPrevViewmodelFov(viewmodelFov);
     if (_.isFinite(viewmodelFov)) {
       const index = clamp(Math.floor((viewmodelFov - 70) / 5), 0, 10);

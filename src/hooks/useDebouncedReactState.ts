@@ -26,7 +26,8 @@ export function useDebouncedReactState<T>(
   );
   // Sync the cached state when the external state changes and no debounced
   // update is in flight (adjust during render instead of in an effect).
-  if (state !== prevState) {
+  // Object.is instead of !== so a NaN state doesn't retrigger the sync forever:
+  if (!Object.is(state, prevState)) {
     setPrevState(state);
     if (!commit.isPending() && state != cachedState) setCachedState(state);
   }

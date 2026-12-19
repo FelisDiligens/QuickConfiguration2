@@ -12,7 +12,7 @@ import { useAsync } from "@/hooks/async";
 import { ModalComponentProps } from "@/stores/modals";
 import { useModsStore } from "@/stores/mods";
 import { useProfilesStore } from "@/stores/profiles";
-import { animationsEnabled, pathJoinSync, shallowEquals } from "@/utils";
+import { animationsEnabled, pathJoinSync } from "@/utils";
 import { parseNexusModsUrl } from "@/utils/nexusmods";
 import { css } from "@emotion/react";
 import {
@@ -184,9 +184,7 @@ export default function ModInstallationDetailsModal(
       ? new Set(getFolderPaths(props.data.fileContents))
       : new Set<string>();
   });
-  const [enabledPaths, setEnabledPaths] = useState(
-    () => new Set(getFilePaths(props.data.fileContents)),
-  );
+  const [enabledPaths, setEnabledPaths] = useState(new Set<string>());
   const [issues, setIssues] = useState<DiagnosticIssue[]>([]);
   const [error, setError] = useState<AnyError>(null);
   const [validFolderName, setValidFolderName] = useState(false);
@@ -275,26 +273,9 @@ export default function ModInstallationDetailsModal(
     enabled: props.isOpen,
   });
 
-  // Set values when props change (adjust during render instead of in an
-  // effect, so the UI never shows stale values):
-  const [prevData, setPrevData] = useState(props.data);
-  if (!shallowEquals(prevData, props.data)) {
-    setPrevData(props.data);
-    const filePaths = getFilePaths(props.data.fileContents);
-    setMod(props.data.mod);
-    setUpdateModKey(props.data.updateModKey ?? "none");
-    if (props.data.updateModKey && props.data.updateModKey !== "none") {
-      setUpdateModOption("update");
-    } else {
-      setUpdateModOption("new");
-    }
-    setFileContents(props.data.fileContents);
-    setEnabledPaths(new Set(filePaths));
-    if (filePaths.length <= maxFileCountExpandedFolders)
-      setExpandedPaths(new Set(getFolderPaths(props.data.fileContents)));
-    else setExpandedPaths(new Set());
-    setIssues([]);
-  }
+  // Note: this modal is mounted per open via openModal() and unmounted on close,
+  // so props.data never changes while mounted. All state is therefore initialized
+  // from props.data above and never needs to be re-synced.
 
   // Uncheck unneeded entries or print error:
   useEffect(() => {
