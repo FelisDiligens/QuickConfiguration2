@@ -1933,7 +1933,7 @@ impl<'a> Parser<'a> {
                         continue;
                     };
 
-                    if matches!(ch, '\n') {
+                    if self.opt.enabled_escape && matches!(ch, '\n') {
                         in_line_continuation = true;
                     } else if self.opt.enabled_escape {
                         match ch {
@@ -1972,7 +1972,14 @@ impl<'a> Parser<'a> {
                             c => result.push(c),
                         }
                     } else {
+                        // Escaping is disabled: keep the backslash verbatim. A backslash
+                        // directly before a line break must not start a line continuation,
+                        // otherwise a value ending in '\' would swallow the next line.
                         result.push('\\');
+                        if matches!(ch, '\n') {
+                            // Leave the line break unconsumed so it terminates the value.
+                            continue;
+                        }
                         result.push(ch);
                     }
                 }
@@ -2469,7 +2476,8 @@ Otherline
         let ini = Ini::load_from_str_opt(
             input,
             ParseOption {
-                enabled_escape: false,
+                // Fork change: backslash line continuation now requires enabled_escape
+                enabled_escape: true,
                 ..Default::default()
             },
         )
@@ -2492,7 +2500,8 @@ Otherline
         let ini = Ini::load_from_str_opt(
             input,
             ParseOption {
-                enabled_escape: false,
+                // Fork change: backslash line continuation now requires enabled_escape
+                enabled_escape: true,
                 ..Default::default()
             },
         )
@@ -3843,5 +3852,36 @@ mod fork_tests {
         let ini = Ini::load_from_str_opt("[A]\nkey=1\nKey=2\n", discard_opts()).unwrap();
         let sec = ini.section(Some("A")).unwrap();
         assert_eq!(sec.get_all("key").collect::<Vec<&str>>(), vec!["1"]);
+    }
+
+    #[test]
+    fn backslash_before_linebreak_continues_when_escape_enabled() {
+        // Upstream behavior with escaping enabled: a backslash before a line
+        // break continues the value on the next line (and eats backslashes).
+        let ini = Ini::load_from_str("[A]\npath=C:\\Games\\\nother=9\n").unwrap();
+        assert_eq!(ini.get_from(Some("A"), "path"), Some("C:Gamesother=9"));
+        assert_eq!(ini.get_from(Some("A"), "other"), None);
+    }
+
+    #[test]
+    fn backslash_before_linebreak_is_verbatim_when_escape_disabled() {
+        let opt = ParseOption {
+            enabled_escape: false,
+            ..Default::default()
+        };
+        let ini = Ini::load_from_str_opt("[A]\npath=C:\\Games\\\nother=9\n", opt).unwrap();
+        assert_eq!(ini.get_from(Some("A"), "path"), Some("C:\\Games\\"));
+        assert_eq!(ini.get_from(Some("A"), "other"), Some("9"));
+    }
+
+    #[test]
+    fn backslash_before_crlf_is_verbatim_when_escape_disabled() {
+        let opt = ParseOption {
+            enabled_escape: false,
+            ..Default::default()
+        };
+        let ini = Ini::load_from_str_opt("[A]\r\npath=C:\\Games\\\r\nother=9\r\n", opt).unwrap();
+        assert_eq!(ini.get_from(Some("A"), "path"), Some("C:\\Games\\"));
+        assert_eq!(ini.get_from(Some("A"), "other"), Some("9"));
     }
 }

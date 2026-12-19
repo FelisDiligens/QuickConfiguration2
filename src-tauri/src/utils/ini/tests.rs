@@ -586,3 +586,24 @@ fn legacy_parse_options_discard_duplicate_keys() {
         "first occurrence wins"
     );
 }
+
+#[test]
+fn value_ending_in_backslash_roundtrip() {
+    // A value ending in a backslash must not swallow the next line on reload:
+    // with enabled_escape disabled, a backslash before a line break is verbatim.
+    let mut conf = Ini::new();
+    conf.set_string(Some("Paths"), "sGamePath", "C:\\Games\\Fallout76\\");
+    conf.set_string(Some("Paths"), "sOther", "9");
+
+    let written = conf.write_to_string_opt(game_write_options_lf()).unwrap();
+    let reloaded = Ini::load_from_str_opt(&written, game_parse_options()).unwrap();
+    assert_eq!(
+        reloaded.string(Some("Paths"), "sGamePath").as_deref(),
+        Some("C:\\Games\\Fallout76\\")
+    );
+    assert_eq!(
+        reloaded.string(Some("Paths"), "sOther").as_deref(),
+        Some("9"),
+        "the line after a trailing backslash must survive the round-trip"
+    );
+}
