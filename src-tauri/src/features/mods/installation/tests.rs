@@ -376,7 +376,7 @@ pub mod install_tests {
 
         assert_eq!(mods.mods.len(), 1);
         assert_eq!(mods.state.len(), 1);
-        assert_eq!(mods.mods[0].enabled, true);
+        assert!(mods.mods[0].enabled);
         assert_eq!(mods.mods[0].title, "Test");
         assert_eq!(mods.mods[0].folder_name, "modfolder");
         assert_eq!(mods.mods[0].options.root_folder, "Data");

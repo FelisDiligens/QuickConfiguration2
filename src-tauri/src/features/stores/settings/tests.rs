@@ -104,14 +104,14 @@ fn read_legacy_config() {
 
     assert_eq!(config.version, "1.12.9");
     assert_eq!(config.appearance.app_theme, LegacyThemeType::Light);
-    assert_eq!(config.mods.use_hard_links, false);
-    assert_eq!(config.mods.use_sym_links, true);
+    assert!(!config.mods.use_hard_links);
+    assert!(config.mods.use_sym_links);
     assert_eq!(
         config.mods.bundled_load_order,
         LegacyBundledLoadOrder::PutLast
     );
     assert_eq!(config.mods.resource_list_name, "sResourceIndexFileList");
-    assert_eq!(config.mods.show_remote_mod_names, false);
+    assert!(!config.mods.show_remote_mod_names);
 }
 
 #[test]
@@ -176,8 +176,8 @@ fn read_legacy_config_v1_11() {
     assert_eq!(config.localization.selected_language, "en-US");
     assert_eq!(config.download_path, r"C:\Users\username\Downloads");
     assert_eq!(config.version, "1.11.4");
-    assert_eq!(config.mods.use_hard_links, true);
-    assert_eq!(config.mods.use_sym_links, false);
+    assert!(config.mods.use_hard_links);
+    assert!(!config.mods.use_sym_links);
     assert_eq!(
         config.mods.bundled_load_order,
         LegacyBundledLoadOrder::PutFirst

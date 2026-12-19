@@ -178,7 +178,7 @@ fn test_deploy_mods_1() {
         ..Default::default()
     };
     let mod7_path = paths.mods_path.join(&mod7.folder_name);
-    fs::create_dir_all(&mod7_path.join("Textures/Armor/Head")).unwrap();
+    fs::create_dir_all(mod7_path.join("Textures/Armor/Head")).unwrap();
     fs_util::write_to_file(mod7_path.join("Textures/Armor/Head/Helmet.dds"), "").unwrap();
     mods.mods.push(mod7);
 
@@ -328,7 +328,7 @@ fn test_deploy_mods_2() {
         ..Default::default()
     };
     let mod2_path = paths.mods_path.join(&mod2.folder_name);
-    fs::create_dir_all(&mod2_path.join("SubFolder").join("SubSubFolder")).unwrap();
+    fs::create_dir_all(mod2_path.join("SubFolder").join("SubSubFolder")).unwrap();
     fs_util::write_to_file(
         mod2_path
             .join("SubFolder")
@@ -339,7 +339,7 @@ fn test_deploy_mods_2() {
     .unwrap();
 
     // Simulate existing deployment in game folder
-    fs::create_dir_all(&paths.game_data_path.join("SubFolder").join("SubSubFolder")).unwrap();
+    fs::create_dir_all(paths.game_data_path.join("SubFolder").join("SubSubFolder")).unwrap();
     fs_util::write_to_file(
         paths
             .game_data_path

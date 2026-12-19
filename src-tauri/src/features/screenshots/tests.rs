@@ -50,7 +50,7 @@ async fn test_create_thumbnail_from_url() {
 
     let thumb_file = tmp_dir.path().join("thumb.jpg");
     assert!(!thumb_file.exists());
-    thumbnails::create_thumbnail_from_url(format!("{}/pixel.jpg", &mock_server.uri()), &thumb_file)
+    thumbnails::create_thumbnail_from_url(format!("{}/pixel.jpg", mock_server.uri()), &thumb_file)
         .await
         .unwrap();
     assert!(thumb_file.is_file());

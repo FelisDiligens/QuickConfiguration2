@@ -250,8 +250,8 @@ fn test_latest_release_response_json_load() {
     assert_eq!(release.id, 233771006);
     assert_eq!(release.tag_name, "v1.12.9");
     assert_eq!(release.name, Some("v1.12.9".to_string()));
-    assert_eq!(release.prerelease, false);
-    assert_eq!(release.draft, false);
+    assert!(!release.prerelease);
+    assert!(!release.draft);
 
     // Check author
     assert_eq!(release.author.login, "FelisDiligens");

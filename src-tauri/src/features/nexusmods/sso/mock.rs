@@ -46,7 +46,7 @@ pub async fn nexusmods_sso_mock(listener: TcpListener) -> anyhow::Result<()> {
     serve_websocket(listener, async |ws, msg| {
         if msg.is_text() {
             let request = msg.into_text()?.to_string();
-            if let Ok(_) = serde_json::from_str::<ConnectionData>(&request) {
+            if serde_json::from_str::<ConnectionData>(&request).is_ok() {
                 ws.send(Message::Text(
                     serde_json::to_string(&ServerResponse {
                         success: true,
