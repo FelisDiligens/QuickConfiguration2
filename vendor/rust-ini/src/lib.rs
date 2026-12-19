@@ -903,19 +903,27 @@ impl Ini {
     }
 
     /// Get a immutable section
+    ///
+    /// Returns the first section with the key that was not deleted via `delete`.
     pub fn section<S>(&self, name: Option<S>) -> Option<&Properties>
     where
         S: Into<String>,
     {
-        self.sections.get(&section_key!(name)).filter(|p| !p.header_deleted)
+        self.sections
+            .get_all(&section_key!(name))
+            .find(|p| !p.header_deleted)
     }
 
     /// Get a mutable section
+    ///
+    /// Returns the first section with the key that was not deleted via `delete`.
     pub fn section_mut<S>(&mut self, name: Option<S>) -> Option<&mut Properties>
     where
         S: Into<String>,
     {
-        self.sections.get_mut(&section_key!(name)).filter(|p| !p.header_deleted)
+        self.sections
+            .get_all_mut(&section_key!(name))
+            .find(|p| !p.header_deleted)
     }
 
     /// Get all sections immutable with the same key
@@ -1014,7 +1022,7 @@ impl Ini {
             .and_then(|prop| prop.get_mut(key))
     }
 
-    /// Delete the first section with key, return the properties if it exists
+    /// Delete the first not-yet-deleted section with key, return the properties if it exists
     ///
     /// Comments of the section header and its keys are kept as standalone comment lines.
     pub fn delete<S>(&mut self, section: Option<S>) -> Option<Properties>
@@ -1022,10 +1030,10 @@ impl Ini {
         S: Into<String>,
     {
         let key = section_key!(section);
-        let props = self.sections.get_mut(&key)?;
-        if props.header_deleted {
-            return None;
-        }
+        let props = self
+            .sections
+            .get_all_mut(&key)
+            .find(|p| !p.header_deleted)?;
         let mut removed = Properties::new();
         for (k, p) in props.data.iter_mut() {
             if let Some(value) = p.value.take() {
@@ -3953,5 +3961,24 @@ mod fork_tests {
         )
         .unwrap();
         assert_eq!(String::from_utf8(buf).unwrap(), "[A]\nkey=line1\nline2\n");
+    }
+
+    #[test]
+    fn section_accessors_skip_deleted_duplicates() {
+        // With merging disabled, [A] exists twice as separate section instances.
+        let mut ini = Ini::load_from_str("[A]\nx=1\n[A]\ny=2\n").unwrap();
+        assert_eq!(ini.section_all(Some("A")).count(), 2);
+
+        // Delete removes the first live instance; the accessors move on to the next
+        let removed = ini.delete(Some("A")).unwrap();
+        assert_eq!(removed.get("x"), Some("1"));
+        let sec = ini.section(Some("A")).unwrap();
+        assert_eq!(sec.get("y"), Some("2"));
+
+        // Deleting again removes the second instance
+        assert!(ini.delete(Some("A")).is_some());
+        assert!(ini.section(Some("A")).is_none());
+        assert!(ini.delete(Some("A")).is_none());
+        assert_eq!(ini.len(), 1, "only the general section remains");
     }
 }
