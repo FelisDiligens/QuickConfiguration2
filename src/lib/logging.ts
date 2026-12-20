@@ -224,6 +224,111 @@ const ignorePatterns = [
   /^i18next::backendConnector: loaded namespace translation/,
 ];
 
+/** Format specifiers that get replaced by the argument they stand for. */
+const valueSpecifiers = ["s", "d", "i", "f", "o", "O"] as const;
+
+/** A format specifier that gets replaced by the argument it stands for. */
+type ValueSpecifier = (typeof valueSpecifiers)[number];
+
+/**
+ * Narrows a specifier character down to the ones `formatMessage` substitutes.
+ * @param specifier The character following a `%` in a format string.
+ * @returns `true` if `specifier` stands for the next argument.
+ */
+function isValueSpecifier(specifier: string): specifier is ValueSpecifier {
+  return (valueSpecifiers as readonly string[]).includes(specifier);
+}
+
+/**
+ * Converts a single `console` argument into a string: strings are passed through
+ * untouched, everything else is inspected at a shallow depth so that objects stay
+ * on one readable line.
+ * @param value The argument passed to the `console` function.
+ * @returns The string representation of `value`.
+ */
+function stringifyArgument(value: unknown): string {
+  return typeof value === "string" ? value : objectInspect(value, { depth: 0 });
+}
+
+/**
+ * Substitutes a format specifier with the argument it stands for.
+ * @param specifier The specifier character, one of `s`, `d`, `i`, `f`, `o` or `O`.
+ * @param value The argument to format.
+ * @returns The formatted argument.
+ */
+function formatArgument(specifier: ValueSpecifier, value: unknown): string {
+  switch (specifier) {
+    case "d":
+    case "i":
+      return String(Number.parseInt(stringifyArgument(value), 10));
+    case "f":
+      return String(Number.parseFloat(stringifyArgument(value)));
+    case "s":
+    case "o":
+    case "O":
+      return stringifyArgument(value);
+  }
+}
+
+/**
+ * Builds a log message from the arguments of a `console` call, applying the
+ * printf-like substitutions the browser console understands: `%s`, `%d`, `%i`,
+ * `%f`, `%o`, `%O`, `%c` and the escaped `%%`.
+ *
+ * Substitutions only happen if the first argument is a string, and arguments that
+ * no specifier consumes are appended at the end, separated by spaces. Like in the
+ * browser console, specifiers without a matching argument and unknown specifiers
+ * (e.g. `%x`) are left as-is.
+ *
+ * Two deliberate differences to the browser console: `%s` inspects objects instead
+ * of calling `String()` on them, so the log file keeps the information, and the CSS
+ * passed to `%c` is dropped, since the log file has no styles.
+ * @param args The arguments passed to the `console` function.
+ * @returns The formatted message, with all arguments separated by spaces.
+ */
+export function formatMessage(args: readonly unknown[]): string {
+  const [first, ...rest] = args;
+
+  if (typeof first !== "string") {
+    return args.map(stringifyArgument).join(" ");
+  }
+
+  let message = "";
+  let offset = 0;
+  // Index of the first unused argument in `rest`.
+  let used = 0;
+
+  while (offset < first.length) {
+    const start = first.indexOf("%", offset);
+    if (start === -1) {
+      message += first.slice(offset);
+      break;
+    }
+
+    message += first.slice(offset, start);
+    // Skip past the `%` and the specifier that follows it.
+    offset = start + 2;
+
+    const specifier = first.charAt(start + 1);
+    const hasArgument = used < rest.length;
+
+    if (specifier === "%") {
+      // Escaped percent sign, not a substitution.
+      message += "%";
+    } else if (specifier === "c") {
+      // `%c` only applies CSS styles, which the log file has no use for.
+      used += hasArgument ? 1 : 0;
+    } else if (isValueSpecifier(specifier) && hasArgument) {
+      message += formatArgument(specifier, rest[used]);
+      used += 1;
+    } else {
+      message += `%${specifier}`;
+    }
+  }
+
+  return [message, ...rest.slice(used).map(stringifyArgument)].join(" ");
+}
+
 /**
  * Wraps `console` logging functions, builds a string from the arguments and passes it to the user-defined `logger` function.
  * @param fnName Name of the `console` function, e.g. `"log"` for `console.log`.
@@ -236,14 +341,7 @@ function forwardConsole(
   const original = console[fnName];
   console[fnName] = (...args) => {
     original(...args);
-    // TODO: Handle formatting strings with `%s`, `%o`. React seems to love these...
-    const formattedMessage = args
-      .map((message) =>
-        typeof message == "string"
-          ? message
-          : objectInspect(message, { depth: 0 }),
-      )
-      .join(" ");
+    const formattedMessage = formatMessage(args);
     if (!ignorePatterns.find((regexp) => regexp.test(formattedMessage))) {
       logger(formattedMessage).catch((reason) =>
         original("Promise of log plugin rejected: ", reason),
