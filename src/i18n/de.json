@@ -25,7 +25,12 @@
     "mod_one": "Mod",
     "mod_other": "Mods",
     "version": "Version",
-    "aVersion": "Version {{version}}"
+    "aVersion": "Version {{version}}",
+    "dataTable": {
+      "aria": {
+        "rowMoved": "{{label}} auf Position {{position}} von {{total}} verschoben"
+      }
+    }
   },
   "errors": {
     "anErrorOccurred": "Ein Fehler ist aufgetreten",
@@ -622,10 +627,6 @@
             "deployPending": "Anwendung ausstehend",
             "removePending": "Entfernung ausstehend"
           }
-        },
-        "aria": {
-          "modMovedUp": "{{title}} nach oben verschoben auf Position {{position}}",
-          "modMovedDown": "{{title}} nach unten verschoben auf Position {{position}}"
         }
       },
       "detailsPane": {
@@ -875,6 +876,7 @@
     },
     "resourceListTab": {
       "title": "Ressourcenliste",
+      "searchForArchive": "Nach Archiv suchen...",
       "toolbar": {
         "addArchiveName": "Archivnamen hinzufügen",
         "addUnlisted": "Nicht aufgelistete Archive hinzufügen",
@@ -919,6 +921,7 @@
     },
     "downloadsTab": {
       "title": "Downloads",
+      "searchForDownload": "Nach Download suchen...",
       "statusbar": {
         "ongoing_zero": "Keine laufenden Downloads",
         "ongoing_one": "{{count}} laufender Download",
