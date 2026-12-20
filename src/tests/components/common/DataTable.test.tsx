@@ -25,7 +25,7 @@ const data: Row[] = [
   { id: "c", name: "Gamma", size: 2 },
 ];
 
-const columns: TableColumn<Row, unknown>[] = [
+const columns: TableColumn<Row>[] = [
   {
     name: "name",
     selector: (row) => row.name,
@@ -406,7 +406,7 @@ describe("<DataTable />", () => {
             return <span>{row.name}</span>;
           },
         },
-      ] satisfies TableColumn<Row, unknown>[];
+      ] satisfies TableColumn<Row>[];
     }
 
     function totalRenders(renderCounts: Map<string, number>) {
@@ -454,7 +454,7 @@ describe("<DataTable />", () => {
           columns={cols}
           data={manyData}
           dataKey={rowKey}
-          tableProps={{ "aria-label": "mods" }}
+          getRowLabel={(row) => row.name}
         />,
       );
       expect(totalRenders(renderCounts)).toBe(50);

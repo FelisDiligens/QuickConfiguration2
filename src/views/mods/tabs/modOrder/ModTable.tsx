@@ -99,7 +99,7 @@ export default function ModTable() {
     deleteMod(modKey).catch(console.error);
   }, []);
 
-  const columns = useMemo<TableColumn<ModRowData, unknown>[]>(
+  const columns = useMemo<TableColumn<ModRowData>[]>(
     () => [
       {
         name: "dragHandle",

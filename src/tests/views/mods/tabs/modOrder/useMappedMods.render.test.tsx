@@ -80,7 +80,7 @@ const COLUMN_COUNT = 8;
 
 function createColumns(
   renderCounts: Map<string, number>,
-): TableColumn<ModRowData, unknown>[] {
+): TableColumn<ModRowData>[] {
   return Array.from({ length: COLUMN_COUNT }, (_, i) => ({
     name: `col${i}`,
     selector: (row: ModRowData) => row.displayName,

@@ -26,7 +26,7 @@ export default function ResourceTable(props: {
   const { t } = useTranslation();
   const [filter, setFilter] = useState("");
 
-  const columns = useMemo<TableColumn<Resource, unknown>[]>(
+  const columns = useMemo<TableColumn<Resource>[]>(
     () => [
       {
         name: "dragHandle",

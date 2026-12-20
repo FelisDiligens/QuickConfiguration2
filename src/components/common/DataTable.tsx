@@ -27,7 +27,6 @@ import {
   type Row,
   type RowData,
 } from "@tanstack/react-table";
-import _ from "lodash";
 import {
   memo,
   useCallback,
@@ -37,7 +36,6 @@ import {
   useRef,
   useState,
   type Dispatch,
-  type HTMLAttributes,
   type HTMLProps,
   type KeyboardEvent,
   type ReactNode,
@@ -49,11 +47,15 @@ import Entry from "./Entry";
 import { FlexCol, FlexRow } from "./Flex";
 
 /** Declarative column definition for a {@link DataTable}. */
-export interface TableColumn<TRow extends RowData, TItem = unknown> {
+export interface TableColumn<TRow extends RowData> {
   /** Column header label. Also used as the column id. */
   name: string;
-  /** Data accessor used for sorting, filtering and the default display. */
-  selector: string | ((row: TRow) => TItem);
+  /**
+   * Data accessor used for sorting, filtering and the default display.
+   * Deliberately a function rather than a property path, so a wrong accessor
+   * is a type error instead of a silent `undefined` value.
+   */
+  selector: (row: TRow) => unknown;
   /**
    * Value used as the sort key instead of `selector`. Useful when the selector
    * returns a formatted display string or a value the default sort cannot order
@@ -66,11 +68,9 @@ export interface TableColumn<TRow extends RowData, TItem = unknown> {
    */
   sortFn?: "alphanumeric" | "text" | "datetime";
   /** Custom cell renderer. Defaults to the plain selector value. */
-  cell?: (ctx: { row: TRow; value: TItem }) => ReactNode;
+  cell?: (ctx: { row: TRow; value: unknown }) => ReactNode;
   /** Custom header content. Defaults to `name`. */
   header?: ReactNode;
-  /** CSS classes applied to the `<td>` element. */
-  className?: string | ((item: TItem) => string | undefined);
   /** CSS applied to both the `<th>` and `<td>` elements. */
   css?: SerializedStyles;
   /** Enable click-to-sort on this column's header. */
@@ -100,10 +100,10 @@ export interface DataTableHandle<TRow extends RowData> {
 }
 
 /** Props of a {@link DataTable}. */
-export interface DataTableProps<TRow extends RowData, TItem = unknown> {
+export interface DataTableProps<TRow extends RowData> {
   ref?: React.Ref<DataTableHandle<TRow>>;
   /** Defines the table's columns. */
-  columns: readonly TableColumn<TRow, TItem>[];
+  columns: readonly TableColumn<TRow>[];
   /** Defines the data that is used to build the table's rows. */
   data: readonly TRow[];
   /** Global search string used to filter the table rows. */
@@ -132,10 +132,6 @@ export interface DataTableProps<TRow extends RowData, TItem = unknown> {
   getRowLabel?: (row: TRow) => string;
   /** Additional props for each `<tr>`, e.g. `className`, `draggable`, `aria-*`. */
   getRowProps?: (row: TRow) => HTMLProps<HTMLTableRowElement>;
-  tbodyProps?: HTMLAttributes<HTMLTableSectionElement>;
-  theadProps?: HTMLAttributes<HTMLTableSectionElement>;
-  tableProps?: HTMLAttributes<HTMLTableElement>;
-  tableCss?: SerializedStyles;
   theadCss?: SerializedStyles;
 }
 
@@ -253,8 +249,8 @@ function compareSortValues(a: SortValue, b: SortValue): number {
   return String(a).localeCompare(String(b));
 }
 
-function columnClasses<TRow extends RowData, TItem>(
-  column: TableColumn<TRow, TItem> | undefined,
+function columnClasses<TRow extends RowData>(
+  column: TableColumn<TRow> | undefined,
 ) {
   return [
     column?.align,
@@ -265,10 +261,10 @@ function columnClasses<TRow extends RowData, TItem>(
     .join(" ");
 }
 
-interface DataTableRowProps<TRow extends RowData, TItem = unknown> {
+interface DataTableRowProps<TRow extends RowData> {
   /** TanStack row to render. Reused by the table while data/columns/state are unchanged. */
   row: Row<typeof features, TRow>;
-  columnById: ReadonlyMap<string, TableColumn<TRow, TItem>>;
+  columnById: ReadonlyMap<string, TableColumn<TRow>>;
   /** Whether this row is the active row of the roving tabindex. */
   active: boolean;
   keyboardNavigation: boolean;
@@ -286,8 +282,8 @@ function assignRef(
   else if (ref) ref.current = el;
 }
 
-function DataTableRowImpl<TRow extends RowData, TItem = unknown>(
-  props: DataTableRowProps<TRow, TItem>,
+function DataTableRowImpl<TRow extends RowData>(
+  props: DataTableRowProps<TRow>,
 ) {
   const {
     row,
@@ -327,17 +323,8 @@ function DataTableRowImpl<TRow extends RowData, TItem = unknown>(
     >
       {row.getAllCells().map((cell) => {
         const column = columnById.get(cell.column.id);
-        const value = cell.getValue() as TItem;
-        const cellClassName = [
-          columnClasses(column),
-          typeof column?.className === "string"
-            ? column.className
-            : column?.className?.(value),
-        ]
-          .filter((x) => !!x)
-          .join(" ");
         return (
-          <td key={cell.id} className={cellClassName} css={column?.css}>
+          <td key={cell.id} className={columnClasses(column)} css={column?.css}>
             {flexRender(cell.column.columnDef.cell, cell.getContext())}
           </td>
         );
@@ -352,9 +339,9 @@ function DataTableRowImpl<TRow extends RowData, TItem = unknown>(
  * change); comparing the output instead of the function identity means only
  * the rows whose props actually changed re-render.
  */
-function rowPropsEqual<TRow extends RowData, TItem>(
-  prev: DataTableRowProps<TRow, TItem>,
-  next: DataTableRowProps<TRow, TItem>,
+function rowPropsEqual<TRow extends RowData>(
+  prev: DataTableRowProps<TRow>,
+  next: DataTableRowProps<TRow>,
 ): boolean {
   if (prev.getRowProps === next.getRowProps) return true;
   return shallowEquals(
@@ -391,10 +378,10 @@ const DataTableRow = memo(
  * memoized: a re-render only re-renders the rows whose data, row props or
  * active state actually changed.
  */
-export default function DataTable<TRow extends RowData, TItem = unknown>({
+export default function DataTable<TRow extends RowData>({
   ref,
   ...props
-}: DataTableProps<TRow, TItem>) {
+}: DataTableProps<TRow>) {
   const { t } = useTranslation();
 
   const { dataKey } = props;
@@ -406,15 +393,11 @@ export default function DataTable<TRow extends RowData, TItem = unknown>({
   const columns = useMemo<ColumnDef<typeof features, TRow>[]>(
     () =>
       props.columns.map((column) => {
-        const selector = column.selector;
         const sortValue = column.sortValue;
         return {
           id: column.name,
           header: () => column.header ?? column.name,
-          accessorFn:
-            typeof selector === "string"
-              ? (row: TRow) => _.get(row, selector)
-              : selector,
+          accessorFn: column.selector,
           enableSorting: !!column.sortable,
           enableGlobalFilter: !!column.filterable,
           sortFn: !column.sortable
@@ -427,7 +410,7 @@ export default function DataTable<TRow extends RowData, TItem = unknown>({
                   )
               : (column.sortFn ?? "auto"),
           cell: (info) => {
-            const value = info.getValue() as TItem;
+            const value: unknown = info.getValue();
             if (column.cell)
               return column.cell({
                 row: info.row.original,
@@ -639,8 +622,6 @@ export default function DataTable<TRow extends RowData, TItem = unknown>({
     }
   };
 
-  const { onKeyDown: tbodyOnKeyDown, ...tbodyProps } = props.tbodyProps ?? {};
-
   return (
     <>
       {keyboardNav && (
@@ -648,13 +629,8 @@ export default function DataTable<TRow extends RowData, TItem = unknown>({
           {announcement}
         </span>
       )}
-      <Table
-        hover
-        size="sm"
-        css={[tableCss, props.tableCss]}
-        {...props.tableProps}
-      >
-        <thead css={[theadCss, props.theadCss]} {...props.theadProps}>
+      <Table hover size="sm" css={tableCss}>
+        <thead css={[theadCss, props.theadCss]}>
           {table.getHeaderGroups().map((headerGroup) => (
             <tr key={headerGroup.id}>
               {headerGroup.headers.map((header) => {
@@ -711,9 +687,7 @@ export default function DataTable<TRow extends RowData, TItem = unknown>({
           ref={tbodyRef}
           onKeyDown={(ev) => {
             if (keyboardNav) handleKeyDown(ev);
-            tbodyOnKeyDown?.(ev);
           }}
-          {...tbodyProps}
         >
           {rows.map((row) => (
             <DataTableRow

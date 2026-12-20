@@ -20,7 +20,7 @@ export default function DownloadsTable() {
   const { mappedDownloads } = useMappedDownloads();
   const [filter, setFilter] = useState("");
 
-  const columns = useMemo<TableColumn<DownloadRowData, unknown>[]>(
+  const columns = useMemo<TableColumn<DownloadRowData>[]>(
     () => [
       {
         name: "status",
