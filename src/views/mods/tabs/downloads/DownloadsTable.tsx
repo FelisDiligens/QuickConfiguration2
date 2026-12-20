@@ -9,12 +9,11 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { deleteDownload } from "./table/actions";
 import { ActionsCell, StatusCell } from "./table/cells";
-import { DownloadRowData, useMappedDownloads } from "./useMappedDownloads";
-
-// Ongoing and completed downloads can share an id (a completed download
-// reuses its ongoing download's id), so the row kind is part of the key.
-const downloadRowKey = (row: DownloadRowData) =>
-  `${row.kind}-${row.download.id}`;
+import {
+  DownloadRowData,
+  downloadRowKey,
+  useMappedDownloads,
+} from "./useMappedDownloads";
 
 export default function DownloadsTable() {
   const { t } = useTranslation();

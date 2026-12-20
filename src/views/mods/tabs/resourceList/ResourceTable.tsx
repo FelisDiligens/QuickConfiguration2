@@ -17,6 +17,8 @@ import { useTranslation } from "react-i18next";
 import { ActionsCell, ArchiveNameCell, DragHandleCell } from "./table/cells";
 import { Resource } from "./useMappedResources";
 
+const resourceRowKey = (resource: Resource) => resource.name;
+
 export default function ResourceTable(props: {
   resources: Resource[];
   setResources: Dispatch<SetStateAction<Resource[]>>;
@@ -104,7 +106,7 @@ export default function ResourceTable(props: {
         data={props.resources}
         filter={filter}
         onFilterChange={setFilter}
-        dataKey="name"
+        dataKey={resourceRowKey}
         rowReordering={{
           values: props.resources,
           setValues: props.setResources,

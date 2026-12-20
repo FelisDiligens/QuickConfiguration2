@@ -2,6 +2,7 @@ import { commands, Download } from "@/commands/bindings";
 import { type AnyError, commandErrorToString } from "@/commands/errors";
 import { useDownloads } from "@/hooks/downloads";
 import useModinfos from "@/hooks/nexusmods/useModinfos";
+import { useStableRows } from "@/hooks/useStableRows";
 import { OngoingDownload } from "@/services/downloads";
 import { formatBytes } from "@/utils";
 import { formatDownloadDate, sortDownloadRows } from "@/utils/downloads";
@@ -75,6 +76,14 @@ function useFileSizes(downloads: Download[]) {
   return { fileSizes };
 }
 
+/**
+ * Unique key of a download row. Ongoing and completed downloads can share an
+ * id (a completed download reuses its ongoing download's id), so the row kind
+ * is part of the key.
+ */
+export const downloadRowKey = (row: DownloadRowData) =>
+  `${row.kind}-${row.download.id}`;
+
 export function useMappedDownloads() {
   const { downloads, ongoing } = useDownloads();
   const { modfiles } = useModinfos();
@@ -85,7 +94,7 @@ export function useMappedDownloads() {
     [ongoing, downloads],
   );
 
-  const mappedDownloads = useMemo(
+  const candidates = useMemo<DownloadRowData[]>(
     () =>
       sortedRows.map((row) => {
         const source = row.download.source?.nexusMods;
@@ -122,6 +131,11 @@ export function useMappedDownloads() {
       }),
     [sortedRows, modfiles, fileSizes],
   );
+
+  // Reuse row objects whose download and derived fields are unchanged, so the
+  // memoized table rows skip re-rendering on unrelated updates (e.g. every
+  // download-progress event would otherwise re-render the whole table):
+  const mappedDownloads = useStableRows(candidates, downloadRowKey);
 
   return { mappedDownloads };
 }

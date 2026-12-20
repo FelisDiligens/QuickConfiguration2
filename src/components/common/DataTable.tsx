@@ -1,4 +1,5 @@
 import { useDragAndDrop } from "@/hooks/useDragAndDrop";
+import { shallowEquals } from "@/utils";
 import { css, type SerializedStyles } from "@emotion/react";
 import {
   faSearch,
@@ -47,6 +48,7 @@ import { useTranslation } from "react-i18next";
 import Entry from "./Entry";
 import { FlexCol, FlexRow } from "./Flex";
 
+/** Declarative column definition for a {@link DataTable}. */
 export interface TableColumn<TRow extends RowData, TItem = unknown> {
   /** Column header label. Also used as the column id. */
   name: string;
@@ -54,8 +56,8 @@ export interface TableColumn<TRow extends RowData, TItem = unknown> {
   selector: string | ((row: TRow) => TItem);
   /**
    * Value used as the sort key instead of `selector`. Useful when the selector
-   * returns a formatted display string or an object (built-in sort fns stringify
-   * values, so objects would all compare equal). Only used when `sortable`.
+   * returns a formatted display string or a value the default sort cannot order
+   * meaningfully (e.g. an object). Only used when `sortable`.
    */
   sortValue?: (row: TRow) => string | number | boolean | null | undefined;
   /**
@@ -83,6 +85,7 @@ export interface TableColumn<TRow extends RowData, TItem = unknown> {
   wrap?: boolean;
 }
 
+/** Row reordering configuration for a {@link DataTable}. */
 export interface DataTableRowReordering<TRow> {
   values: TRow[];
   setValues: Dispatch<SetStateAction<TRow[]>>;
@@ -90,10 +93,13 @@ export interface DataTableRowReordering<TRow> {
   dragHandle?: string;
 }
 
+/** Imperative handle of a {@link DataTable}, exposed via its `ref` prop. */
 export interface DataTableHandle<TRow extends RowData> {
+  /** Returns the rows currently visible after filtering, in display order. */
   getFilteredRows: () => readonly TRow[];
 }
 
+/** Props of a {@link DataTable}. */
 export interface DataTableProps<TRow extends RowData, TItem = unknown> {
   ref?: React.Ref<DataTableHandle<TRow>>;
   /** Defines the table's columns. */
@@ -104,8 +110,12 @@ export interface DataTableProps<TRow extends RowData, TItem = unknown> {
   filter?: string;
   /** Called when the table wants to change the global filter. */
   onFilterChange?: (filter: string) => void;
-  /** Used to access an item property representing a unique key/id. */
-  dataKey: string | ((row: TRow) => string | number);
+  /**
+   * Maps a row to its unique key/id. Deliberately a function rather than a
+   * property path: a wrong key is then a type error at the call site instead
+   * of a silent `"undefined"` row id at runtime.
+   */
+  dataKey: (row: TRow) => string | number;
   /**
    * Allows rows to be reordered via drag and drop / Alt+Arrow keys.
    * Reordering is only ever active while no filter is set and no column sorting
@@ -337,11 +347,29 @@ function DataTableRowImpl<TRow extends RowData, TItem = unknown>(
 }
 
 /**
+ * Compares the per-row props produced by `getRowProps`. Consumers rebuild the
+ * callback when row-styling inputs change (e.g. `ModTable` on a selection
+ * change); comparing the output instead of the function identity means only
+ * the rows whose props actually changed re-render.
+ */
+function rowPropsEqual<TRow extends RowData, TItem>(
+  prev: DataTableRowProps<TRow, TItem>,
+  next: DataTableRowProps<TRow, TItem>,
+): boolean {
+  if (prev.getRowProps === next.getRowProps) return true;
+  return shallowEquals(
+    prev.getRowProps?.(prev.row.original),
+    next.getRowProps?.(next.row.original),
+  );
+}
+
+/**
  * A single `<tr>`. Memoized so that a re-render of the parent table (filter
  * keystroke, focus change, ...) skips rows whose inputs are unchanged:
  * TanStack reuses row objects while `data`/`columns`/state are unchanged,
  * and the comparator additionally keys on `row.original`, so rows also
- * survive a rebuilt `data` array around unchanged items.
+ * survive a rebuilt `data` array around unchanged items. `getRowProps` is
+ * compared by its per-row output (see {@link rowPropsEqual}).
  * The cast restores the generic signature that `memo()`'s types erase.
  */
 const DataTableRow = memo(
@@ -352,11 +380,17 @@ const DataTableRow = memo(
     prev.columnById === next.columnById &&
     prev.active === next.active &&
     prev.keyboardNavigation === next.keyboardNavigation &&
-    prev.getRowProps === next.getRowProps &&
+    rowPropsEqual(prev, next) &&
     prev.onRowFocus === next.onRowFocus &&
     prev.setRowRef === next.setRowRef,
 ) as typeof DataTableRowImpl;
 
+/**
+ * A reusable data table with sorting, global filtering, drag-and-drop row
+ * reordering and keyboard navigation, built on TanStack Table. Rows are
+ * memoized: a re-render only re-renders the rows whose data, row props or
+ * active state actually changed.
+ */
 export default function DataTable<TRow extends RowData, TItem = unknown>({
   ref,
   ...props
@@ -365,8 +399,7 @@ export default function DataTable<TRow extends RowData, TItem = unknown>({
 
   const { dataKey } = props;
   const keyOf = useCallback(
-    (row: TRow): string =>
-      String(typeof dataKey === "string" ? _.get(row, dataKey) : dataKey(row)),
+    (row: TRow): string => String(dataKey(row)),
     [dataKey],
   );
 
@@ -700,6 +733,7 @@ export default function DataTable<TRow extends RowData, TItem = unknown>({
   );
 }
 
+/** Props of a {@link DataTableSearchBar}. */
 export interface DataTableSearchBarProps {
   value: string;
   onChange: (value: string) => void;

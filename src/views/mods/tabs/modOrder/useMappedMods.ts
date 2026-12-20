@@ -4,6 +4,7 @@ import {
   NexusModsEndorseStatus,
 } from "@/commands/bindings";
 import useModinfos from "@/hooks/nexusmods/useModinfos";
+import { useStableRows } from "@/hooks/useStableRows";
 import { useModsStore } from "@/stores/mods";
 import { useSettingsStore } from "@/stores/settings";
 import {
@@ -69,7 +70,7 @@ export function useMappedMods() {
     [modStates],
   );
 
-  const mappedMods = useMemo(
+  const candidates = useMemo<ModRowData[]>(
     () =>
       mods.map((mod) => {
         const modinfo = modinfos.get(mod);
@@ -92,6 +93,11 @@ export function useMappedMods() {
       }),
     [mods, modStateByKey, modinfos, modfiles, showNexusModsTitle],
   );
+
+  // Reuse row objects whose mod and derived fields are unchanged, so the
+  // memoized table rows skip re-rendering on reorders and unrelated store
+  // updates (a reorder alone would otherwise re-render every row):
+  const mappedMods = useStableRows(candidates, (row) => row.mod.key);
 
   const setMappedMods = useCallback<Dispatch<SetStateAction<ModRowData[]>>>(
     (value) => {
