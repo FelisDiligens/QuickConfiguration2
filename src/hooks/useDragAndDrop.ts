@@ -18,10 +18,12 @@ import {
 
 /**
  * Hook for adding drag and drop/sortable support to a reactive list of items.
+ * Pass `null` for `values`/`setValues` when the list is not reorderable:
+ * nothing is mounted then (no MutationObserver, no listeners).
  */
 export function useDragAndDrop<E extends HTMLElement, T = unknown>(
-  values: T[],
-  setValues: Dispatch<SetStateAction<T[]>>,
+  values: T[] | null,
+  setValues: Dispatch<SetStateAction<T[]>> | null,
   parentRef: RefObject<E | null>,
   options: Partial<
     ReactDragAndDropConfig<RefObject<E | null> | HTMLElement, T[]>
@@ -44,6 +46,7 @@ export function useDragAndDrop<E extends HTMLElement, T = unknown>(
   });
 
   useEffect(() => {
+    if (values === null || setValues === null) return;
     dragAndDrop({
       parent: parentRef,
       state: [values, setValues],

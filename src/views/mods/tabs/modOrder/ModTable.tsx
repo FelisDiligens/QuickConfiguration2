@@ -1,4 +1,3 @@
-import { NexusModsModInfo } from "@/commands/bindings";
 import {
   DataTable,
   DataTableHandle,
@@ -23,59 +22,13 @@ import {
   StatusCell,
   VersionCell,
 } from "./table/cells";
+import {
+  getDeploymentStatusTranslation,
+  getEndorsementDisplay,
+} from "./table/status";
 import { ModRowData, useMappedMods } from "./useMappedMods";
 
 const modRowKey = (row: ModRowData) => row.mod.key;
-
-function getDeploymentStatusTranslation(
-  deploymentStatus: ModRowData["deploymentStatus"],
-  t: ReturnType<typeof useTranslation>["t"],
-) {
-  switch (deploymentStatus) {
-    case "enabled":
-      return t("mods.modOrderTab.table.rows.status.enabled");
-    case "redeployPending":
-      return t("mods.modOrderTab.table.rows.status.redeployPending");
-    case "deployPending":
-      return t("mods.modOrderTab.table.rows.status.deployPending");
-    case "removePending":
-      return t("mods.modOrderTab.table.rows.status.removePending");
-    case "disabled":
-      return t("mods.modOrderTab.table.rows.status.disabled");
-  }
-}
-
-function getEndorseStatusTranslation(
-  endorseStatus: NexusModsModInfo["endorseStatus"] | undefined,
-  t: ReturnType<typeof useTranslation>["t"],
-) {
-  switch (endorseStatus) {
-    case "Endorsed":
-      return t("mods.modOrderTab.table.rows.endorsed");
-    case "Abstained":
-      return t("mods.modOrderTab.table.rows.abstained");
-    case "Undecided":
-      return t("mods.modOrderTab.table.rows.undecided");
-    default:
-      return "—";
-  }
-}
-
-/** Sort rank for the endorsement column: Endorsed first, unendorsed last. */
-function getEndorsementRank(
-  endorseStatus: NexusModsModInfo["endorseStatus"] | undefined,
-): number {
-  switch (endorseStatus) {
-    case "Endorsed":
-      return 0;
-    case "Abstained":
-      return 1;
-    case "Undecided":
-      return 2;
-    default:
-      return 3;
-  }
-}
 
 export default function ModTable() {
   const { t } = useTranslation();
@@ -161,7 +114,7 @@ export default function ModTable() {
         name: "endorsement",
         header: t("mods.modOrderTab.table.header.endorsement"),
         selector: (row) => row.endorseStatus,
-        sortValue: (row) => getEndorsementRank(row.endorseStatus),
+        sortValue: (row) => getEndorsementDisplay(row.endorseStatus, t).rank,
         sortable: true,
         align: "center",
         cell: ({ row }) => <EndorsementCell row={row} />,
@@ -190,7 +143,7 @@ export default function ModTable() {
         row?.endorseStatus
           ? t("mods.modOrderTab.table.header.endorsement") +
             ": " +
-            getEndorseStatusTranslation(row.endorseStatus, t)
+            getEndorsementDisplay(row.endorseStatus, t).text
           : undefined,
       ]
         .filter((x) => !!x)

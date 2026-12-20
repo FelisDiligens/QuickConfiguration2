@@ -13,7 +13,7 @@ import {
 } from "@/utils/nexusmods";
 import { Dispatch, SetStateAction, useCallback, useMemo } from "react";
 
-type DeploymentStatus =
+export type DeploymentStatus =
   | "enabled"
   | "redeployPending"
   | "deployPending"

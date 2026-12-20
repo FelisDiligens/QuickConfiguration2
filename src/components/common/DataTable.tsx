@@ -463,16 +463,11 @@ export default function DataTable<TRow extends RowData>({
   const reorderAllowed =
     !!props.rowReordering && !globalFilter && sorting.length === 0;
 
-  // Drag and drop:
+  // Drag and drop (mounted only when reordering is configured):
   const tbodyRef = useRef<HTMLTableSectionElement | null>(null);
-  const fallbackValues = useMemo(() => [] as TRow[], []);
-  const fallbackSetValues = useCallback<Dispatch<SetStateAction<TRow[]>>>(
-    () => undefined,
-    [],
-  );
   useDragAndDrop(
-    props.rowReordering?.values ?? fallbackValues,
-    props.rowReordering?.setValues ?? fallbackSetValues,
+    props.rowReordering?.values ?? null,
+    props.rowReordering?.setValues ?? null,
     tbodyRef,
     {
       dragHandle: props.rowReordering?.dragHandle,

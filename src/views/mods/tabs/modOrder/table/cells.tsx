@@ -5,16 +5,16 @@ import { css } from "@emotion/react";
 import {
   faCloudArrowDown,
   faGripVertical,
-  faQuestionCircle,
-  faThumbsDown,
-  faThumbsUp,
   faTrash,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useMemo } from "react";
 import { Button, Form, OverlayTrigger, Tooltip } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 import { ModRowData } from "../useMappedMods";
+import {
+  getDeploymentStatusTranslation,
+  getEndorsementDisplay,
+} from "./status";
 import {
   disableAllMods,
   disableMod,
@@ -124,20 +124,7 @@ export function VersionCell(props: { row: ModRowData }) {
 export function StatusCell(props: { row: ModRowData }) {
   const { t } = useTranslation();
   const { row } = props;
-  const status = useMemo(() => {
-    switch (row.deploymentStatus) {
-      case "enabled":
-        return t("mods.modOrderTab.table.rows.status.enabled");
-      case "redeployPending":
-        return t("mods.modOrderTab.table.rows.status.redeployPending");
-      case "deployPending":
-        return t("mods.modOrderTab.table.rows.status.deployPending");
-      case "removePending":
-        return t("mods.modOrderTab.table.rows.status.removePending");
-      case "disabled":
-        return t("mods.modOrderTab.table.rows.status.disabled");
-    }
-  }, [row.deploymentStatus, t]);
+  const status = getDeploymentStatusTranslation(row.deploymentStatus, t);
   return (
     <span
       css={{
@@ -167,36 +154,7 @@ export function RootFolderCell(props: { mod: ManagedMod }) {
 export function EndorsementCell(props: { row: ModRowData }) {
   const { t } = useTranslation();
   const { row } = props;
-  const { text, icon, color } = useMemo(() => {
-    /*
-     * - Endorsed: green
-     * - Abstained: red
-     * - Undecided: inherit
-     * - Undefined: gray
-     */
-    switch (row.endorseStatus) {
-      case "Endorsed":
-        return {
-          text: t("mods.modOrderTab.table.rows.endorsed"),
-          icon: faThumbsUp,
-          color: "var(--bs-success) !important",
-        };
-      case "Abstained":
-        return {
-          text: t("mods.modOrderTab.table.rows.abstained"),
-          icon: faThumbsDown,
-          color: "var(--bs-danger) !important",
-        };
-      case "Undecided":
-        return {
-          text: t("mods.modOrderTab.table.rows.undecided"),
-          icon: faQuestionCircle,
-          color: "inherit",
-        };
-      default:
-        return { text: "-/-", icon: undefined, color: "gray !important" };
-    }
-  }, [row, t]);
+  const { text, icon, color } = getEndorsementDisplay(row.endorseStatus, t);
   return (
     <span css={{ color }}>
       {icon ? (
