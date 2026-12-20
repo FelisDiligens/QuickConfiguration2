@@ -46,8 +46,7 @@ pub(super) fn get_frozen_archive_path<P: AsRef<Path>, S: AsRef<str>>(
 
 pub fn cleanup_resources(resources_to_remove: Vec<String>, ini: &mut Ini) {
     for key in ["sResourceIndexFileList", "sResourceArchive2List"] {
-        let mut list =
-            ResourceList::load_from_ini(ini, Some("Archive".to_string()), key.to_string());
+        let mut list = ResourceList::load_from_ini(ini, Some("Archive"), key);
         list.remove_many(&resources_to_remove);
         list.save_to_ini(ini, Some("Archive"), key);
     }

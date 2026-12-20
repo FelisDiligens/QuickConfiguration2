@@ -59,11 +59,8 @@ impl ResourceList {
     }
 
     /// Gets and parses from an INI file.
-    pub fn load_from_ini<S: AsRef<str>>(ini_file: &Ini, section: Option<S>, key: S) -> Self {
-        let section = section.map(|s| s.as_ref().to_owned());
-        let raw_list = ini_file
-            .get_from(section.as_ref(), key.as_ref())
-            .unwrap_or_default();
+    pub fn load_from_ini(ini_file: &Ini, section: Option<&str>, key: &str) -> Self {
+        let raw_list = ini_file.string(section, key).unwrap_or_default();
         Self::parse(raw_list)
     }
 

@@ -1,10 +1,10 @@
 //! Pertains to v1 config.ini
 
-use std::{fs, str::FromStr};
+use std::str::FromStr;
 
 use ini::Ini;
 
-use crate::utils::ini::{IniAccessors, escape_windows_path_separators};
+use crate::utils::ini::{IniAccessors, IniReadOptions, ini_from_file};
 use crate::utils::paths::get_legacy_config_file_path;
 
 #[derive(strum::FromRepr, Debug, PartialEq)]
@@ -370,8 +370,7 @@ pub fn get_legacy_config() -> anyhow::Result<Option<LegacyConfig>> {
     if !path.exists() {
         Ok(None)
     } else {
-        let contents = escape_windows_path_separators(fs::read_to_string(&path)?);
-        let ini = Ini::load_from_str(&contents)?;
+        let ini = ini_from_file(&path, &IniReadOptions::legacy_defaults())?;
         let config = LegacyConfig::read(&ini);
         Ok(Some(config))
     }

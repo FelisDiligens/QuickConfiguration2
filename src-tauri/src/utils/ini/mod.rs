@@ -1,11 +1,20 @@
 #[cfg(test)]
 pub mod tests;
 
+mod helpers;
+mod io;
 mod preserve;
 
-pub use preserve::write_preserving_comments;
+pub use helpers::{escape_windows_path_separators, strip_newlines};
+pub use io::{
+    EscapePolicy, IniReadOptions, IniWriteOptions, LineSeparator, ini_from_file, ini_from_string,
+    ini_to_file, ini_to_string, ini_to_string_preserve,
+};
+
+use std::io::BufWriter;
 
 use ini::Ini;
+use unicase::UniCase;
 
 pub trait IniAccessors {
     fn string(&self, section: Option<&str>, key: &str) -> Option<String>;
@@ -35,7 +44,7 @@ impl IniAccessors for Ini {
     }
 
     fn set_string(&mut self, section: Option<&str>, key: &str, value: &str) {
-        self.with_section(section).set(key, value);
+        set_or_update(self, section, key, value);
     }
 
     fn i32(&self, section: Option<&str>, key: &str) -> Option<i32> {
@@ -50,7 +59,7 @@ impl IniAccessors for Ini {
     }
 
     fn set_i32(&mut self, section: Option<&str>, key: &str, value: i32) {
-        self.with_section(section).set(key, value.to_string());
+        set_or_update(self, section, key, &value.to_string());
     }
 
     fn usize(&self, section: Option<&str>, key: &str) -> Option<usize> {
@@ -62,7 +71,7 @@ impl IniAccessors for Ini {
     }
 
     fn set_usize(&mut self, section: Option<&str>, key: &str, value: usize) {
-        self.with_section(section).set(key, value.to_string());
+        set_or_update(self, section, key, &value.to_string());
     }
 
     fn f32(&self, section: Option<&str>, key: &str) -> Option<f32> {
@@ -74,7 +83,7 @@ impl IniAccessors for Ini {
     }
 
     fn set_f32(&mut self, section: Option<&str>, key: &str, value: f32) {
-        self.with_section(section).set(key, value.to_string());
+        set_or_update(self, section, key, &value.to_string());
     }
 
     fn bool(&self, section: Option<&str>, key: &str) -> Option<bool> {
@@ -91,8 +100,7 @@ impl IniAccessors for Ini {
     }
 
     fn set_bool(&mut self, section: Option<&str>, key: &str, value: bool) {
-        self.with_section(section)
-            .set(key, if value { "1" } else { "0" });
+        set_or_update(self, section, key, if value { "1" } else { "0" });
     }
 
     fn list(&self, section: Option<&str>, key: &str, sep: &str) -> Option<Vec<String>> {
@@ -107,7 +115,7 @@ impl IniAccessors for Ini {
     }
 
     fn set_list(&mut self, section: Option<&str>, key: &str, sep: &str, value: Vec<String>) {
-        self.with_section(section).set(key, value.join(sep));
+        set_or_update(self, section, key, &value.join(sep));
     }
 
     fn has(&self, section: Option<&str>, key: &str) -> bool {
@@ -115,27 +123,39 @@ impl IniAccessors for Ini {
     }
 }
 
-// https://github.com/zonyitoo/rust-ini/issues/130
-/// Fixes issue #130 (Windows Path \ gets lost after parsing) for rust-ini,
-/// by simply replacing all occurrences of `\` with `\\`.
-/// Use this function before calling `Ini::load_from_str`.
-pub fn escape_windows_path_separators<S: AsRef<str>>(s: S) -> String {
-    let mut result = String::with_capacity(s.as_ref().len());
-    for line in s.as_ref().lines() {
-        if line.trim().contains("=") {
-            let mut splits = line.splitn(2, "=");
-            if let Some(_key) = splits.next()
-                && let Some(value) = splits.next()
-            {
-                let transformed_value = value.replace(r"\", r"\\");
-                let transformed_line = line.replacen(value, &transformed_value, 1);
-                result.push_str(&transformed_line);
-                result.push('\n');
-                continue;
+/// Updates the first occurrence of `key` in the first matching section in place,
+/// preserving its position and any following duplicates (like the game does).
+/// Appends the key to the first matching section if it doesn't exist yet.
+///
+/// rust-ini's `set` collapses duplicate keys into one and moves the key to the
+/// end of the section, which doesn't match how the game updates ini files.
+/// The key comparison uses the same case-insensitive matching as reads.
+fn set_or_update(ini: &mut Ini, section: Option<&str>, key: &str, value: &str) {
+    if let Some(properties) = ini.section_mut(section) {
+        for (k, v) in properties.iter_mut() {
+            if UniCase::<&str>::from(k) == UniCase::<&str>::from(key) {
+                *v = value.to_string();
+                return;
             }
         }
-        result.push_str(line);
-        result.push('\n');
     }
-    result
+    ini.with_section(section).set(key, value);
+}
+
+pub trait IniWriterExt {
+    fn write_to_string(&self) -> anyhow::Result<String>;
+    fn write_to_string_opt(&self, options: ini::WriteOption) -> anyhow::Result<String>;
+}
+
+impl IniWriterExt for Ini {
+    fn write_to_string(&self) -> anyhow::Result<String> {
+        self.write_to_string_opt(ini::WriteOption::default())
+    }
+
+    fn write_to_string_opt(&self, options: ini::WriteOption) -> anyhow::Result<String> {
+        let mut buf = BufWriter::new(Vec::new());
+        self.write_to_opt(&mut buf, options)?;
+        let bytes = buf.into_inner()?;
+        Ok(String::from_utf8(bytes)?)
+    }
 }

@@ -30,9 +30,19 @@ pub fn write_to_file<P: AsRef<Path>, S: AsRef<str>>(path: P, content: S) -> io::
 
 /// Writes the string to a file atomically: writes to a temporary file in the same
 /// directory first, then renames it over the target file.
+/// If the rename fails, the temporary file is removed again.
 pub fn write_atomic<P: AsRef<Path>, S: AsRef<str>>(path: P, content: S) -> io::Result<()> {
     let path = path.as_ref();
     let tmp_path = path.with_added_extension("tmp");
     write_to_file(&tmp_path, content)?;
-    move_file(&tmp_path, path)
+    if let Err(err) = move_file(&tmp_path, path) {
+        if let Err(remove_err) = fs::remove_file(&tmp_path) {
+            log::warn!(
+                "Couldn't remove temporary file '{}': {remove_err}",
+                tmp_path.display()
+            );
+        }
+        return Err(err);
+    }
+    Ok(())
 }

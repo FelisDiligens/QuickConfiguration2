@@ -17,7 +17,7 @@ pub fn resourcelist_load_from_ini(
 ) -> CommandResult<ResourceList> {
     log::trace!("Called command {}", function_name!());
     let ini = state.get_file(ini_file).lock()?;
-    Ok(ResourceList::load_from_ini(&ini, section, key))
+    Ok(ResourceList::load_from_ini(&ini, section.as_deref(), &key))
 }
 
 #[tauri::command]
