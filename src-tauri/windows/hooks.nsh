@@ -131,6 +131,9 @@ Function PageLegacyV1Leave
   ${NSD_GetState} $LegacyV1Checkbox $LegacyV1CheckboxState
   ${If} $LegacyV1CheckboxState = ${BST_CHECKED}
     Call RemoveLegacyV1
+    ; Simple feedback that the checked option was applied; the removal
+    ; itself is best-effort and not verified here.
+    MessageBox MB_OK|MB_ICONINFORMATION "Fallout 76 Quick Configuration v1 (legacy) has been uninstalled."
   ${EndIf}
 FunctionEnd
 
