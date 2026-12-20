@@ -21,10 +21,12 @@ export function ResourceListBoundary(props: Props) {
     resourceListStoreSync,
   );
   useEffect(() => {
-    // Read the load state non-reactively so this only runs on mount:
-    if (!resourceListStoreSync.getLoadState().hasLoaded)
-      resourceListStoreSync.load().catch(console.error);
-  }, []);
+    // The store is invalidated when the ini key or the profile's ini paths change, so this
+    // also reloads after switching profiles. Those changes must not load on their own: the
+    // list is read from the ini files cached by `ini_load`, which only holds the new
+    // profile's ini once `IniBoundary` (our parent) has finished loading it.
+    if (!hasLoaded) resourceListStoreSync.load().catch(console.error);
+  }, [hasLoaded]);
   if (error) {
     return (
       <PageContainer>

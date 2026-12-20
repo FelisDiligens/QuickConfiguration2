@@ -17,6 +17,7 @@ import {
   SwitchRow,
 } from "@/components/common";
 import { useNxmRegistration } from "@/hooks/nxm";
+import { addToast } from "@/hooks/useToasts";
 import { useProfilesStore } from "@/stores/profiles";
 import {
   resourceListStoreSync,
@@ -63,9 +64,18 @@ export default function SettingsTab() {
         "Error while switching resource list:",
         commandErrorToString(error as AnyError),
       );
+      addToast({
+        key: "mods-resource-list-switch-failed",
+        title: t("mods.settingsTab.toasts.resourceListSwitchFailed"),
+        text:
+          t("common.error") + ": " + commandErrorToString(error as AnyError),
+        variant: "danger",
+      });
+      return;
     }
-    // Changing the settings here will cause the resource list store to reload:
-    // (this is why saving the ini file beforehand is important)
+    // Only store the new key after the ini holding it was written to disk: the resource list
+    // is reloaded from that key, so switching it on a failed save would show a list that was
+    // never persisted.
     setSettings((settings) => ({ ...settings, resourceList: newIniKey }));
   }
 

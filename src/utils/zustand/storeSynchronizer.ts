@@ -186,13 +186,14 @@ export function useSyncSaveState<T>(sync: StoreSynchronizer<T>) {
  *
  * **Initial loading:**
  * The `hasLoaded` flag tracks whether the initial load has completed. Saves are skipped
- * until initial loading is complete to prevent saving the initial empty state.
+ * until initial loading is complete to prevent saving the initial empty state. It can be
+ * reset with `invalidate()` when the external state the store mirrors became out of date.
  */
 export class StoreSynchronizer<T> {
   /** Current state of the most recent load operation */
   private loadState: {
     isPending: boolean;
-    /** Tracks whether the initial load has completed successfully */
+    /** Tracks whether the store is hydrated for the current external state */
     hasLoaded: boolean;
     error: AnyError;
   } = {
@@ -266,15 +267,19 @@ export class StoreSynchronizer<T> {
    * by store changes. Call this manually when external dependencies change.
    */
   async load() {
+    // Increment counter to track this specific load operation before the first await, so a
+    // call to `invalidate()` or a newer `load()` while flushing still aborts this one:
+    const currentLoadCount = ++this.loadCounter;
     // Ensure any pending save completes before loading to maintain consistency
     await this.flushSave();
+    // Abort if a newer load started, or the store was invalidated, while flushing - the
+    // newer operation owns the load state from here on:
+    if (currentLoadCount != this.loadCounter) return;
     this.loadState = {
       ...this.loadState,
       isPending: true,
       error: null,
     };
-    // Increment counter to track this specific load operation
-    const currentLoadCount = ++this.loadCounter;
     // Notify subscribers that load has started
     this.loadSubscriber.forEach((subscriber) => subscriber());
     await this.getter()
@@ -300,6 +305,32 @@ export class StoreSynchronizer<T> {
         if (currentLoadCount != this.loadCounter) return; // Abort if a newer load has started
         this.loadSubscriber.forEach((subscriber) => subscriber());
       });
+  }
+
+  /**
+   * Marks the loaded state as out of date, without clearing the store or loading anything.
+   *
+   * Use this instead of `load()` when a dependency of the external state changed (e.g. a
+   * path pointing at a different file) but the new state cannot be read yet. Consumers that
+   * gate on `hasLoaded` - such as a boundary component - then perform the actual load at a
+   * point where all dependencies are known to be ready, rather than racing the change that
+   * invalidated the state.
+   *
+   * Side effects:
+   * - An in-flight load is aborted (its result can no longer mark the store as hydrated).
+   * - Saves are suppressed until the next successful load, so state that belongs to the
+   *   previous dependency can't be persisted to the new one.
+   * - A previous load error is cleared, since it no longer describes the current state.
+   */
+  invalidate() {
+    // Increment the counter to make an in-flight load abort when it settles:
+    this.loadCounter++;
+    this.loadState = {
+      isPending: false,
+      hasLoaded: false,
+      error: null,
+    };
+    this.loadSubscriber.forEach((subscriber) => subscriber());
   }
 
   /**

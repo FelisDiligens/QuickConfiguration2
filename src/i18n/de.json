@@ -877,6 +877,9 @@
     "resourceListTab": {
       "title": "Ressourcenliste",
       "searchForArchive": "Nach Archiv suchen...",
+      "errors": {
+        "staleResourceList": "Die Liste wurde nicht gespeichert, da sie für ein anderes Profil geladen wurde. Öffne diese Seite erneut, um sie neu zu laden."
+      },
       "toolbar": {
         "addArchiveName": "Archivnamen hinzufügen",
         "addUnlisted": "Nicht aufgelistete Archive hinzufügen",
@@ -971,6 +974,9 @@
     },
     "settingsTab": {
       "title": "Einstellungen",
+      "toasts": {
+        "resourceListSwitchFailed": "Die Ressourcenliste konnte nicht umgeschaltet werden"
+      },
       "interfaceGroup": "Oberfläche",
       "nexusmodsGroup": "NexusMods-Integration",
       "downloadsFolder": "Downloads-Ordner",
