@@ -90,16 +90,35 @@ describe("useStableRows", () => {
     expect(result.current[1]).toBe(before[0]);
   });
 
+  it("keeps the array identity when the content did not change", () => {
+    const { result, rerender } = renderHook(
+      ({ candidates }: { candidates: Row[] }) =>
+        useStableRows(candidates, keyOf),
+      { initialProps: { candidates: [{ id: "a", value: 1 }] } },
+    );
+    const before = result.current;
+
+    // Equal content in a new array (e.g. a reorder that ends where it started):
+    const equalButNew: Row[] = [{ id: "a", value: 1 }];
+    rerender({ candidates: equalButNew });
+    expect(result.current).toBe(before);
+
+    // ...and again on the next render, with the same candidates identity:
+    rerender({ candidates: equalButNew });
+    expect(result.current).toBe(before);
+  });
+
   it("does not loop when the caller passes unmemoized candidates", () => {
     // A fresh array with equal content on every render:
     const { result, rerender } = renderHook(() =>
       useStableRows([{ id: "a", value: 1 }], keyOf),
     );
-    const before = result.current[0];
+    const before = result.current;
 
     rerender();
     rerender();
 
-    expect(result.current[0]).toBe(before);
+    expect(result.current).toBe(before);
+    expect(result.current[0]).toBe(before[0]);
   });
 });
