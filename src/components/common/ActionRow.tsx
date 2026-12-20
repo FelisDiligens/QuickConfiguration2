@@ -35,14 +35,14 @@ const ErrorText = styled.span`
   color: var(--bs-danger);
 `;
 
-function ActionRowTopDown(props: Props) {
+function ActionRowTopDown({ ref, ...props }: Props) {
   return (
     <ListGroup.Item
       onClick={(ev) => {
         if (props.onActivate) props.onActivate(ev);
       }}
     >
-      <FlexRow ref={props.ref} gap="0.5rem">
+      <FlexRow ref={ref} gap="0.5rem">
         {props.title && (
           <FlexCol
             shrink
@@ -68,14 +68,14 @@ function ActionRowTopDown(props: Props) {
   );
 }
 
-function ActionRowLeftRight(props: Props) {
+function ActionRowLeftRight({ ref, ...props }: Props) {
   return (
     <ListGroup.Item
       onClick={(ev) => {
         if (props.onActivate) props.onActivate(ev);
       }}
     >
-      <FlexRow center ref={props.ref} gap="1rem">
+      <FlexRow center ref={ref} gap="1rem">
         {props.prefix}
         {props.title && (
           <FlexCol

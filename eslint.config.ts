@@ -4,6 +4,7 @@ import { createTypeScriptImportResolver } from "eslint-import-resolver-typescrip
 import i18next from "eslint-plugin-i18next";
 import { importX as importPlugin } from "eslint-plugin-import-x";
 import reactPlugin from "eslint-plugin-react";
+import reactHooksPlugin from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 import path from "path";
 import tseslint from "typescript-eslint";
@@ -14,6 +15,7 @@ export default defineConfig(
   tseslint.configs.stylistic,
   reactPlugin.configs.flat.recommended,
   reactPlugin.configs.flat["jsx-runtime"],
+  reactHooksPlugin.configs.flat.recommended,
   importPlugin.flatConfigs.recommended,
   importPlugin.flatConfigs.typescript,
   i18next.configs["flat/recommended"] as Linter.Config, // https://github.com/edvardchen/eslint-plugin-i18next/issues/142

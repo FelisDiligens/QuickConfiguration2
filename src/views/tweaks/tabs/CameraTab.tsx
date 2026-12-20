@@ -28,7 +28,7 @@ import { useEnableCameraShake } from "@/hooks/tweaks/camera";
 import { clamp } from "@/utils/math";
 import { css } from "@emotion/react";
 import _ from "lodash";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ListGroup } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 
@@ -61,21 +61,33 @@ export default function CameraTab() {
   const [zoomLookAtGroundDistance, setZoomLookAtGroundDistance] =
     usePitchZoomOutMaxDist();
 
-  // Set preview picture for field of view:
+  // Set preview picture for field of view (adjust during render; the sentinel
+  // makes this run on mount too, and a non-finite FOV keeps the previous image).
+  // Object.is instead of !== so a NaN value doesn't retrigger the adjust forever:
   const [fovImage, setFovImage] = useState(Fov80);
-  useEffect(() => {
-    if (!_.isFinite(fieldOfView)) return;
-    const index = clamp(Math.floor((fieldOfView - 70) / 5), 0, 10);
-    setFovImage(FovImages[index]);
-  }, [fieldOfView]);
+  const [prevFieldOfView, setPrevFieldOfView] = useState<number | undefined>(
+    undefined,
+  );
+  if (!Object.is(fieldOfView, prevFieldOfView)) {
+    setPrevFieldOfView(fieldOfView);
+    if (_.isFinite(fieldOfView)) {
+      const index = clamp(Math.floor((fieldOfView - 70) / 5), 0, 10);
+      setFovImage(FovImages[index]);
+    }
+  }
 
-  // Set preview picture for viewmodel fov:
+  // Set preview picture for viewmodel fov (same pattern):
   const [viewmodelFovImage, setViewmodelFovImage] = useState(FovViewmodel80);
-  useEffect(() => {
-    if (!_.isFinite(viewmodelFov)) return;
-    const index = clamp(Math.floor((viewmodelFov - 70) / 5), 0, 10);
-    setViewmodelFovImage(FovViewmodelImages[index]);
-  }, [viewmodelFov]);
+  const [prevViewmodelFov, setPrevViewmodelFov] = useState<number | undefined>(
+    undefined,
+  );
+  if (!Object.is(viewmodelFov, prevViewmodelFov)) {
+    setPrevViewmodelFov(viewmodelFov);
+    if (_.isFinite(viewmodelFov)) {
+      const index = clamp(Math.floor((viewmodelFov - 70) / 5), 0, 10);
+      setViewmodelFovImage(FovViewmodelImages[index]);
+    }
+  }
 
   return (
     <>

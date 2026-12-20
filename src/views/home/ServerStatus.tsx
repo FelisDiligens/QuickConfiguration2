@@ -16,7 +16,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { atom, useAtom } from "jotai";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Button, Spinner } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 
@@ -36,9 +36,6 @@ export function ServerStatusRow() {
   const { t } = useTranslation();
   const theme = useTheme();
   const language = useSettingsStore((s) => s.language);
-  const fetchServerStatusOnStart = useSettingsStore(
-    (s) => s.fetchServerStatusOnStart,
-  );
 
   const [status, setStatus] = useAtom(statusAtom);
   const [statusMessage, setStatusMessage] = useAtom(statusMessageAtom);
@@ -75,16 +72,26 @@ export function ServerStatusRow() {
     }
   }
 
+  // Run the on-start fetch only once on mount; use refs for everything the
+  // effect reads so it doesn't need to re-run.
+  const fetchStatusRef = useRef(fetchStatus);
+  const stateRef = useRef(state);
+  useEffect(() => {
+    fetchStatusRef.current = fetchStatus;
+    stateRef.current = state;
+  });
+
   useEffect(() => {
     const load = async () => {
       if (
         (await isRelease()) &&
-        fetchServerStatusOnStart &&
-        state == State.Uninitialized
+        // read the setting non-reactively: this should only run on app start
+        useSettingsStore.getState().fetchServerStatusOnStart &&
+        stateRef.current == State.Uninitialized
       ) {
         // in release mode, fetch status on app start if user has enabled that in the settings
         // in debug mode, hot reload would send too many requests unnecessarily and it makes unit tests difficult
-        await fetchStatus();
+        await fetchStatusRef.current();
       }
     };
     load().catch(console.error);

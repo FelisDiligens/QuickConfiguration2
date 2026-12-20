@@ -53,6 +53,49 @@ export interface ModInstallationDetailsModalResult {
 const textFileExtensions = ["txt", "md", "rst", "html", "rtf"];
 const maxFileCountExpandedFolders = 1000;
 
+function getReadmes(
+  path: string,
+  contents: DirEntry[],
+): { path: string; name: string }[] {
+  let entries: { path: string; name: string }[] = [];
+  for (const entry of contents) {
+    const entryPath = pathJoinSync(path, entry.name);
+    if (entry.type === "folder") {
+      entries = [...entries, ...getReadmes(entryPath, entry.contents)];
+    } else if (
+      textFileExtensions.find((ext) => entry.name.endsWith("." + ext))
+    ) {
+      entries.push({
+        path: entryPath,
+        name: entry.name,
+      });
+    }
+  }
+  return entries;
+}
+
+function getFilePaths(contents: DirEntry[]): string[] {
+  let paths: string[] = [];
+  for (const entry of contents) {
+    if (entry.type === "folder") {
+      paths = [...paths, ...getFilePaths(entry.contents)];
+    } else {
+      paths.push(entry.path);
+    }
+  }
+  return paths;
+}
+
+function getFolderPaths(contents: DirEntry[]): string[] {
+  let paths: string[] = [];
+  for (const entry of contents) {
+    if (entry.type === "folder") {
+      paths = [...paths, entry.path, ...getFolderPaths(entry.contents)];
+    }
+  }
+  return paths;
+}
+
 function DiagnosticIssueAlert(props: {
   issue: DiagnosticIssue;
   fixable?: boolean;
@@ -127,13 +170,20 @@ export default function ModInstallationDetailsModal(
   const tmpPath = useProfilesStore.getState().getModsTmpPath();
   const [mod, setMod] = useState(props.data.mod);
   const [updateModOption, setUpdateModOption] = useState<"new" | "update">(
-    "new",
+    props.data.updateModKey && props.data.updateModKey !== "none"
+      ? "update"
+      : "new",
   );
   const [updateModKey, setUpdateModKey] = useState(
     props.data.updateModKey ?? "none",
   );
   const [fileContents, setFileContents] = useState(props.data.fileContents);
-  const [expandedPaths, setExpandedPaths] = useState(new Set<string>());
+  const [expandedPaths, setExpandedPaths] = useState(() => {
+    const filePaths = getFilePaths(props.data.fileContents);
+    return filePaths.length <= maxFileCountExpandedFolders
+      ? new Set(getFolderPaths(props.data.fileContents))
+      : new Set<string>();
+  });
   const [enabledPaths, setEnabledPaths] = useState(new Set<string>());
   const [issues, setIssues] = useState<DiagnosticIssue[]>([]);
   const [error, setError] = useState<AnyError>(null);
@@ -142,49 +192,6 @@ export default function ModInstallationDetailsModal(
   const disableInstallButton =
     (updateModOption === "update" && updateModKey === "none") ||
     !validFolderName;
-
-  const getReadmes = (
-    path: string,
-    contents: DirEntry[],
-  ): { path: string; name: string }[] => {
-    let entries: { path: string; name: string }[] = [];
-    for (const entry of contents) {
-      const entryPath = pathJoinSync(path, entry.name);
-      if (entry.type === "folder") {
-        entries = [...entries, ...getReadmes(entryPath, entry.contents)];
-      } else if (
-        textFileExtensions.find((ext) => entry.name.endsWith("." + ext))
-      ) {
-        entries.push({
-          path: entryPath,
-          name: entry.name,
-        });
-      }
-    }
-    return entries;
-  };
-
-  const getFilePaths = (contents: DirEntry[]): string[] => {
-    let paths: string[] = [];
-    for (const entry of contents) {
-      if (entry.type === "folder") {
-        paths = [...paths, ...getFilePaths(entry.contents)];
-      } else {
-        paths.push(entry.path);
-      }
-    }
-    return paths;
-  };
-
-  const getFolderPaths = (contents: DirEntry[]): string[] => {
-    let paths: string[] = [];
-    for (const entry of contents) {
-      if (entry.type === "folder") {
-        paths = [...paths, entry.path, ...getFolderPaths(entry.contents)];
-      }
-    }
-    return paths;
-  };
 
   const openContainingFolder = async () => {
     try {
@@ -266,61 +273,57 @@ export default function ModInstallationDetailsModal(
     enabled: props.isOpen,
   });
 
-  // Set values when props change:
-  useEffect(() => {
-    const filePaths = getFilePaths(props.data.fileContents);
-    setMod(props.data.mod);
-    setUpdateModKey(props.data.updateModKey ?? "none");
-    if (props.data.updateModKey && props.data.updateModKey !== "none") {
-      setUpdateModOption("update");
-    } else {
-      setUpdateModOption("new");
-    }
-    setFileContents(props.data.fileContents);
-    setEnabledPaths(new Set(filePaths));
-    if (filePaths.length <= maxFileCountExpandedFolders)
-      setExpandedPaths(new Set(getFolderPaths(props.data.fileContents)));
-    else setExpandedPaths(new Set());
-    setIssues([]);
+  // Note: this modal is mounted per open via openModal() and unmounted on close,
+  // so props.data never changes while mounted. All state is therefore initialized
+  // from props.data above and never needs to be re-synced.
 
-    // Uncheck unneeded entries or print error:
-    if (props.isOpen)
-      Mods.actions.tempFolder
-        .uncheckUnneededEntries(props.data.fileContents)
-        .then((enabledPaths) => setEnabledPaths(new Set(enabledPaths)))
-        .catch((error) => {
-          console.error(error);
-          setError(error);
-        });
-  }, [props.data.mod, props.data.updateModKey, props.data.fileContents]);
-
-  // Update mod details if `updateModKey` changes:
+  // Uncheck unneeded entries or print error:
   useEffect(() => {
+    if (!props.isOpen) return;
+    Mods.actions.tempFolder
+      .uncheckUnneededEntries(props.data.fileContents)
+      .then((enabledPaths) => setEnabledPaths(new Set(enabledPaths)))
+      .catch((error) => {
+        console.error(error);
+        setError(error);
+      });
+  }, [props.isOpen, props.data.fileContents]);
+
+  // Update mod details if `updateModKey` changes (adjust during render).
+  // The guard starts as `undefined` so the merge also runs on mount, like the
+  // original `[updateModKey]` effect did — an update target passed via
+  // `props.data.updateModKey` must be merged into `mod` immediately:
+  const [prevUpdateModKey, setPrevUpdateModKey] = useState<string | undefined>(
+    undefined,
+  );
+  if (updateModKey !== prevUpdateModKey) {
+    setPrevUpdateModKey(updateModKey);
     const updateMod =
       updateModKey === "none" ? props.data.mod : getMod(updateModKey);
-    if (!updateMod) return;
-    setMod((mod) => ({
-      ...mod,
-      key: updateMod.key,
-      title: updateMod.title,
-      version:
-        updateModKey === "none"
-          ? updateMod.version
-          : mod.version || updateMod.version,
-      url: updateMod.url,
-      folderName: updateMod.folderName,
-      enabled: updateMod.enabled,
-      options: {
-        ...mod.options,
-        rootFolder: updateMod.options.rootFolder,
-      },
-    }));
-  }, [updateModKey]);
+    if (updateMod) {
+      setMod((mod) => ({
+        ...mod,
+        key: updateMod.key,
+        title: updateMod.title,
+        version:
+          updateModKey === "none"
+            ? updateMod.version
+            : mod.version || updateMod.version,
+        url: updateMod.url,
+        folderName: updateMod.folderName,
+        enabled: updateMod.enabled,
+        options: {
+          ...mod.options,
+          rootFolder: updateMod.options.rootFolder,
+        },
+      }));
+    }
+  }
 
   const readmes = useMemo(() => {
     const tmpPath = useProfilesStore.getState().getModsTmpPath();
     return tmpPath ? getReadmes(tmpPath, fileContents) : [];
-  }, [useProfilesStore, fileContents]);
+  }, [fileContents]);
 
   const parsedModIds = useMemo(() => parseNexusModsUrl(mod.url), [mod.url]);
   const matchingMods = useMemo(() => {

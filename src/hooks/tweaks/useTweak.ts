@@ -99,7 +99,9 @@ export default function useTweak<T>(
   // Subscribing directly (instead of watching the atom in useAsync) avoids a re-render
   // of every mounted tweak when the counter changes; only changed values re-render.
   const reloadRef = useRef(reload);
-  reloadRef.current = reload;
+  useEffect(() => {
+    reloadRef.current = reload;
+  });
   useEffect(() => {
     return getDefaultStore().sub(needsToReloadAtom, () => reloadRef.current());
   }, []);

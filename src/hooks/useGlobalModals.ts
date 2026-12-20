@@ -8,12 +8,12 @@ import PrereleaseModal from "@/components/modals/PrereleaseModal";
 import { useAsync } from "@/hooks/async";
 import { openModal } from "@/hooks/useModal";
 import { updaterService } from "@/services/updater";
+import { useModalStore } from "@/stores/modals";
 import { useProfilesStore } from "@/stores/profiles";
 import { useSettingsStore } from "@/stores/settings";
-import { useModalStore } from "@/stores/modals";
 import { formatBytes } from "@/utils";
-import { useEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
+import { t } from "i18next";
+import { useCallback, useEffect, useRef } from "react";
 
 function useFirstRunModal() {
   const profiles = useProfilesStore((store) => store.profiles);
@@ -56,25 +56,24 @@ function usePrereleaseModal() {
 }
 
 function useUpdateProgressModal() {
-  const { t } = useTranslation();
   const loadingModalIdRef = useRef<string | undefined>(undefined);
   const errorModalIdRef = useRef<string | undefined>(undefined);
 
-  const closeLoadingModal = () => {
+  const closeLoadingModal = useCallback(() => {
     const id = loadingModalIdRef.current;
     if (id) {
       useModalStore.getState().closeById(id);
       loadingModalIdRef.current = undefined;
     }
-  };
+  }, []);
 
-  const closeErrorModal = () => {
+  const closeErrorModal = useCallback(() => {
     const id = errorModalIdRef.current;
     if (id) {
       useModalStore.getState().closeById(id);
       errorModalIdRef.current = undefined;
     }
-  };
+  }, []);
 
   // React to update progress:
   useEffect(
@@ -108,7 +107,7 @@ function useUpdateProgressModal() {
           closeErrorModal();
         }
       }),
-    [],
+    [closeLoadingModal, closeErrorModal],
   );
 }
 

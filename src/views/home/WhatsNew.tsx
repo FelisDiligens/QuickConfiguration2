@@ -5,6 +5,7 @@ import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { open } from "@tauri-apps/plugin-shell";
+import { t as tGlobal } from "i18next";
 import MarkdownIt from "markdown-it";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -55,7 +56,9 @@ export default function WhatsNew(props: Props) {
         wnContent.current.innerHTML = ""; // Clear contents
         // Append a paragraph with error text:
         const p = document.createElement("p");
-        p.appendChild(document.createTextNode(t("errors.whatsNewFetchFailed")));
+        p.appendChild(
+          document.createTextNode(tGlobal("errors.whatsNewFetchFailed")),
+        );
         p.appendChild(document.createElement("br"));
         p.appendChild(document.createTextNode(`${reason}`));
         wnContent.current.appendChild(p);

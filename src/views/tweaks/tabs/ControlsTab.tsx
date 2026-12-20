@@ -22,20 +22,20 @@ export default function ControlsTab() {
   const [mouseSensitivity, setMouseSensitivity] = useMouseSensitivity();
   const setMouseVerticalSensitivity = useCallback(
     (y: number) => setMouseSensitivity({ x: mouseSensitivity.x, y }),
-    [mouseSensitivity],
+    [mouseSensitivity, setMouseSensitivity],
   );
   const setMouseHorizontalSensitivity = useCallback(
     (x: number) => setMouseSensitivity({ x, y: mouseSensitivity.y }),
-    [mouseSensitivity],
+    [mouseSensitivity, setMouseSensitivity],
   );
   const [gamepadSensitivity, setGamepadSensitivity] = useGamepadSensitivity();
   const setGamepadVerticalSensitivity = useCallback(
     (y: number) => setGamepadSensitivity({ x: gamepadSensitivity.x, y }),
-    [gamepadSensitivity],
+    [gamepadSensitivity, setGamepadSensitivity],
   );
   const setGamepadHorizontalSensitivity = useCallback(
     (x: number) => setGamepadSensitivity({ x, y: gamepadSensitivity.y }),
-    [gamepadSensitivity],
+    [gamepadSensitivity, setGamepadSensitivity],
   );
 
   const [invertXAxis, setInvertXAxis] = useMouseInvert("X");

@@ -2,7 +2,7 @@ import { css } from "@emotion/react";
 import { faFolder } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import * as dialog from "@tauri-apps/plugin-dialog";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 import EntryRow from "./EntryRow";
@@ -64,9 +64,16 @@ export default function PathEntryRow(props: Props) {
     }
   }
 
+  // Validate only when the value changes, but always call the latest onValidate:
+  const onValidateRef = useRef(props.onValidate);
   useEffect(() => {
-    if (!props.onValidate) return;
-    Promise.resolve(props.onValidate(props.value))
+    onValidateRef.current = props.onValidate;
+  });
+
+  useEffect(() => {
+    const onValidate = onValidateRef.current;
+    if (!onValidate) return;
+    Promise.resolve(onValidate(props.value))
       .then((result) => {
         setInvalid(!result);
       })

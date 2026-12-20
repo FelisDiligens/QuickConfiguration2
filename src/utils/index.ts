@@ -79,3 +79,44 @@ export function formatDuration(ms: number): string {
   }
   return seconds < 10 ? `${seconds.toFixed(1)} s` : `${Math.round(seconds)} s`;
 }
+
+/**
+ * Shallow equality for arrays and plain objects, comparing one level deep with `Object.is`.
+ *
+ * Only plain objects (`Object.prototype` or `null` prototype) and arrays are compared member by
+ * member. Dates, Maps, Sets, class instances and the like are not inspected: they are only equal
+ * when they are the same reference, since two of them can differ in state that has no own
+ * enumerable keys (e.g. `new Date(0)` vs. `new Date(1)`).
+ *
+ * @param a First value
+ * @param b Second value
+ * @returns Whether both values are shallowly equal
+ */
+export function shallowEquals(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!isObjectLike(a) || !isObjectLike(b)) return false;
+
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const bothArrays = Array.isArray(a) && Array.isArray(b);
+  // Sparse arrays don't report their holes as own keys, so compare the length as well:
+  if (bothArrays && a.length !== b.length) return false;
+  if (!bothArrays && (!isPlainObject(a) || !isPlainObject(b))) return false;
+
+  const aKeys = Object.keys(a);
+  const bKeys = Object.keys(b);
+  return (
+    aKeys.length === bKeys.length &&
+    // `Object.hasOwn` is required: without it, a key that only exists in `b` but holds
+    // `undefined` would pass for a key that only exists in `a` and holds `undefined` too.
+    aKeys.every((key) => Object.hasOwn(b, key) && Object.is(a[key], b[key]))
+  );
+}
+
+function isObjectLike(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isPlainObject(value: object): boolean {
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}

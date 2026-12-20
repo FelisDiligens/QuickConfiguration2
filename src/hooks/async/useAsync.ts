@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface UseAsyncOptions<T, E = Error | string> {
   /** Function that returns a Promise. It is invoked automatically, unless `enabled` is set to `false`. */
@@ -136,25 +136,24 @@ export function useAsync<T, E = Error | string>(
 
   const [data, setData] = useState<T | undefined>(initialValue);
   const [error, setError] = useState<E | undefined>(undefined);
-  const isInitial = useRef(true);
+  const [isInitial, setIsInitial] = useState(true);
   const [isPending, setIsPending] = useState(false);
   const isPendingRef = useRef(false);
   const lastCallId = useRef(0);
 
-  const status: UseAsyncState<T>["status"] = useMemo(() => {
-    if (isPendingRef.current || (isInitial.current && enabled))
-      return "pending";
+  const status: UseAsyncState<T>["status"] = (() => {
+    if (isPending || (isInitial && enabled)) return "pending";
     if (error) return "error";
-    if (data && !isInitial.current) return "success";
+    if (data && !isInitial) return "success";
     return "initial";
-  }, [data, error, isPendingRef.current, isInitial.current, enabled]);
+  })();
 
   const dispatch = () => {
     const callId = ++lastCallId.current;
 
     isPendingRef.current = true;
     setIsPending(true);
-    isInitial.current = false;
+    setIsInitial(false);
     setError(undefined);
 
     promiseFn()
@@ -190,11 +189,22 @@ export function useAsync<T, E = Error | string>(
     if (onCancelled) onCancelled();
   };
 
+  // dispatch/cancel are recreated on every render, so the effect below calls them
+  // through refs to avoid re-running (and reloading) on every render.
+  const dispatchRef = useRef(dispatch);
+  const cancelRef = useRef(cancel);
+  useEffect(() => {
+    dispatchRef.current = dispatch;
+    cancelRef.current = cancel;
+  });
+
   useEffect(() => {
     if (!isPendingRef.current && enabled) {
-      dispatch();
+      dispatchRef.current();
     }
-    return cancel;
+    return () => cancelRef.current();
+    // The watch list is a dynamic dependency list by design; its elements are the dependencies.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...(watch || []), enabled]);
 
   return {
@@ -209,7 +219,7 @@ export function useAsync<T, E = Error | string>(
       cancel();
       setError(error);
     },
-    isPending: isPending || (isInitial.current && enabled),
+    isPending: isPending || (isInitial && enabled),
     status,
     reload,
     cancel,

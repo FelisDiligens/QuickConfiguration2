@@ -31,11 +31,17 @@ export function useDragAndDrop<E extends HTMLElement, T = unknown>(
   // inline options object, which would otherwise re-create the drag and drop
   // instance (leaking a MutationObserver each time) on every render.
   const optionsRef = useRef(options);
+  const [prevOptions, setPrevOptions] = useState(options);
   const [optionsVersion, setOptionsVersion] = useState(0);
-  if (!_.isEqual(optionsRef.current, options)) {
-    optionsRef.current = options;
+  if (!_.isEqual(prevOptions, options)) {
+    setPrevOptions(options);
     setOptionsVersion((version) => version + 1);
   }
+
+  // Keep the latest options in a ref; only read/write it inside effects.
+  useEffect(() => {
+    optionsRef.current = options;
+  });
 
   useEffect(() => {
     dragAndDrop({
@@ -43,12 +49,13 @@ export function useDragAndDrop<E extends HTMLElement, T = unknown>(
       state: [values, setValues],
       ...optionsRef.current,
     });
-  }, [parentRef, values, optionsVersion]);
+  }, [parentRef, values, setValues, optionsVersion]);
 
   useEffect(() => {
+    const parent = parentRef.current;
     return () => {
-      if (parentRef.current) {
-        tearDown(parentRef.current);
+      if (parent) {
+        tearDown(parent);
       }
     };
   }, [parentRef]);
