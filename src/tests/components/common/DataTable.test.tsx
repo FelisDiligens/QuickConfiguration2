@@ -17,6 +17,8 @@ interface Row {
   size: number;
 }
 
+const rowKey = (row: Row) => row.id;
+
 const data: Row[] = [
   { id: "a", name: "Alpha", size: 3 },
   { id: "b", name: "Beta", size: 1 },
@@ -47,7 +49,7 @@ function getRowTexts(container: HTMLElement) {
 describe("<DataTable />", () => {
   it("renders headers and all rows with data-row-id from dataKey", () => {
     const { container } = render(
-      <DataTable columns={columns} data={data} dataKey="id" />,
+      <DataTable columns={columns} data={data} dataKey={rowKey} />,
     );
     expect(
       screen.getByRole("columnheader", { name: /name/i }),
@@ -68,7 +70,7 @@ describe("<DataTable />", () => {
       <DataTable
         columns={columns}
         data={data}
-        dataKey="id"
+        dataKey={rowKey}
         getRowProps={(row) => ({
           className: row.id === "b" ? "selected" : undefined,
           "aria-selected": row.id === "b",
@@ -83,14 +85,14 @@ describe("<DataTable />", () => {
 
   it("filters rows via the filter prop on filterable columns only", () => {
     const { container } = render(
-      <DataTable columns={columns} data={data} dataKey="id" filter="alp" />,
+      <DataTable columns={columns} data={data} dataKey={rowKey} filter="alp" />,
     );
     expect(getRowTexts(container)).toEqual(["Alpha3"]);
   });
 
   it("sorts rows when a sortable header is clicked", () => {
     const { container } = render(
-      <DataTable columns={columns} data={data} dataKey="id" />,
+      <DataTable columns={columns} data={data} dataKey={rowKey} />,
     );
     const nameHeader = screen.getByRole("button", { name: /name/i });
     fireEvent.click(nameHeader);
@@ -112,7 +114,7 @@ describe("<DataTable />", () => {
           },
         ]}
         data={data}
-        dataKey="id"
+        dataKey={rowKey}
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: /meta/i }));
@@ -135,7 +137,7 @@ describe("<DataTable />", () => {
           },
         ]}
         data={data}
-        dataKey="id"
+        dataKey={rowKey}
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: /size/i }));
@@ -157,7 +159,7 @@ describe("<DataTable />", () => {
           },
         ]}
         data={data}
-        dataKey="id"
+        dataKey={rowKey}
       />,
     );
     expect(screen.getByTestId("cell-b")).toHaveTextContent("Beta");
@@ -172,7 +174,7 @@ describe("<DataTable />", () => {
         <DataTable
           columns={columns}
           data={data}
-          dataKey="id"
+          dataKey={rowKey}
           keyboardNavigation
           onRowActivate={onRowActivate}
           onRowDelete={onRowDelete}
@@ -205,7 +207,7 @@ describe("<DataTable />", () => {
         <DataTable
           columns={columns}
           data={data}
-          dataKey="id"
+          dataKey={rowKey}
           keyboardNavigation
           rowReordering={{ values: data, setValues }}
         />,
@@ -223,7 +225,7 @@ describe("<DataTable />", () => {
         <DataTable
           columns={columns}
           data={data}
-          dataKey="id"
+          dataKey={rowKey}
           filter="a"
           keyboardNavigation
           rowReordering={{ values: data, setValues }}
@@ -240,7 +242,7 @@ describe("<DataTable />", () => {
         <DataTable
           columns={columns}
           data={data}
-          dataKey="id"
+          dataKey={rowKey}
           keyboardNavigation
           rowReordering={{ values: data, setValues }}
         />,
@@ -264,7 +266,7 @@ describe("<DataTable />", () => {
             },
           ]}
           data={data}
-          dataKey="id"
+          dataKey={rowKey}
           keyboardNavigation
           rowReordering={{ values: data, setValues }}
         />,
@@ -297,7 +299,7 @@ describe("<DataTable />", () => {
             },
           ]}
           data={data}
-          dataKey="id"
+          dataKey={rowKey}
           keyboardNavigation
           onRowActivate={onRowActivate}
           onRowDelete={onRowDelete}
@@ -349,7 +351,7 @@ describe("<DataTable />", () => {
             },
           ]}
           data={data}
-          dataKey="id"
+          dataKey={rowKey}
           keyboardNavigation
         />,
       );
@@ -370,7 +372,7 @@ describe("<DataTable />", () => {
   it("exposes the currently filtered rows via the ref handle", () => {
     const ref = createRef<DataTableHandle<Row>>();
     const { rerender } = render(
-      <DataTable ref={ref} columns={columns} data={data} dataKey="id" />,
+      <DataTable ref={ref} columns={columns} data={data} dataKey={rowKey} />,
     );
     expect(ref.current?.getFilteredRows()).toEqual(data);
 
@@ -379,7 +381,7 @@ describe("<DataTable />", () => {
         ref={ref}
         columns={columns}
         data={data}
-        dataKey="id"
+        dataKey={rowKey}
         filter="alp"
       />,
     );
@@ -415,20 +417,25 @@ describe("<DataTable />", () => {
       const renderCounts = new Map<string, number>();
       const cols = countingColumns(renderCounts);
       const { rerender, container } = render(
-        <DataTable columns={cols} data={manyData} dataKey="id" />,
+        <DataTable columns={cols} data={manyData} dataKey={rowKey} />,
       );
       expect(totalRenders(renderCounts)).toBe(50);
 
       // Filter matching all rows, then clearing it: surviving rows keep
       // their identity and must not re-render.
       rerender(
-        <DataTable columns={cols} data={manyData} dataKey="id" filter="a" />,
+        <DataTable
+          columns={cols}
+          data={manyData}
+          dataKey={rowKey}
+          filter="a"
+        />,
       );
       expect(getBodyRows(container)).toHaveLength(50);
       expect(totalRenders(renderCounts)).toBe(50);
 
       rerender(
-        <DataTable columns={cols} data={manyData} dataKey="id" filter="" />,
+        <DataTable columns={cols} data={manyData} dataKey={rowKey} filter="" />,
       );
       expect(getBodyRows(container)).toHaveLength(50);
       expect(totalRenders(renderCounts)).toBe(50);
@@ -438,7 +445,7 @@ describe("<DataTable />", () => {
       const renderCounts = new Map<string, number>();
       const cols = countingColumns(renderCounts);
       const { rerender } = render(
-        <DataTable columns={cols} data={manyData} dataKey="id" />,
+        <DataTable columns={cols} data={manyData} dataKey={rowKey} />,
       );
       expect(totalRenders(renderCounts)).toBe(50);
 
@@ -446,7 +453,7 @@ describe("<DataTable />", () => {
         <DataTable
           columns={cols}
           data={manyData}
-          dataKey="id"
+          dataKey={rowKey}
           tableProps={{ "aria-label": "mods" }}
         />,
       );
@@ -457,23 +464,62 @@ describe("<DataTable />", () => {
       const renderCounts = new Map<string, number>();
       const cols = countingColumns(renderCounts);
       const { rerender } = render(
-        <DataTable columns={cols} data={manyData} dataKey="id" />,
+        <DataTable columns={cols} data={manyData} dataKey={rowKey} />,
       );
       expect(totalRenders(renderCounts)).toBe(50);
 
       // New array identity, same item objects: no row re-renders.
-      rerender(<DataTable columns={cols} data={[...manyData]} dataKey="id" />);
+      rerender(
+        <DataTable columns={cols} data={[...manyData]} dataKey={rowKey} />,
+      );
       expect(totalRenders(renderCounts)).toBe(50);
 
       // One changed item: only that row re-renders.
       const changed = manyData.map((row) =>
         row.id === "r1" ? { ...row, name: "Changed" } : row,
       );
-      rerender(<DataTable columns={cols} data={changed} dataKey="id" />);
+      rerender(<DataTable columns={cols} data={changed} dataKey={rowKey} />);
       expect(totalRenders(renderCounts)).toBe(51);
       expect(renderCounts.get("r1")).toBe(2);
       expect(renderCounts.get("r0")).toBe(1);
       expect(renderCounts.get("r2")).toBe(1);
+    });
+
+    it("re-renders only the rows whose getRowProps output changed", () => {
+      const renderCounts = new Map<string, number>();
+      const cols = countingColumns(renderCounts);
+      // A new callback identity per selection, as ModTable builds it with
+      // useCallback(..., [t, selectedModKey]):
+      const getRowProps = (selected: string) => (row: Row) => ({
+        className: row.id === selected ? "selected" : undefined,
+      });
+
+      const { rerender } = render(
+        <DataTable
+          columns={cols}
+          data={manyData}
+          dataKey={rowKey}
+          getRowProps={getRowProps("r0")}
+        />,
+      );
+      expect(totalRenders(renderCounts)).toBe(50);
+      renderCounts.clear();
+
+      rerender(
+        <DataTable
+          columns={cols}
+          data={manyData}
+          dataKey={rowKey}
+          getRowProps={getRowProps("r1")}
+        />,
+      );
+
+      // Only the previously and newly selected rows re-render, although the
+      // getRowProps identity changed for all of them:
+      expect(totalRenders(renderCounts)).toBe(2);
+      expect(renderCounts.get("r0")).toBe(1);
+      expect(renderCounts.get("r1")).toBe(1);
+      expect(renderCounts.get("r2")).toBeUndefined();
     });
   });
 
@@ -491,7 +537,7 @@ describe("<DataTable />", () => {
           },
         ]}
         data={data}
-        dataKey="id"
+        dataKey={rowKey}
       />,
     );
     const header = screen.getByTestId("custom-header");

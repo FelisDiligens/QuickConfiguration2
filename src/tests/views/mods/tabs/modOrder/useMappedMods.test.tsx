@@ -193,4 +193,54 @@ describe("useMappedMods", () => {
 
     expect(useModsStore.getState().mods).toEqual([mod2, mod1]);
   });
+
+  it("keeps row object identity stable across a reorder", () => {
+    const mod1 = createMod("mod-1", "Mod One");
+    const mod2 = createMod("mod-2", "Mod Two");
+    const mod3 = createMod("mod-3", "Mod Three");
+    useModsStore.setState({ mods: [mod1, mod2, mod3], state: [] });
+
+    const { result } = renderHook(() => useMappedMods());
+    const before = result.current.mappedMods;
+
+    act(() => {
+      result.current.setMappedMods([before[2], before[0], before[1]]);
+    });
+
+    const after = result.current.mappedMods;
+    expect(after.map((row) => row.mod.key)).toEqual([
+      "mod-3",
+      "mod-1",
+      "mod-2",
+    ]);
+    // Same row objects, just reordered — so memoized table rows skip rendering:
+    expect(after[0]).toBe(before[2]);
+    expect(after[1]).toBe(before[0]);
+    expect(after[2]).toBe(before[1]);
+  });
+
+  it("rebuilds only the row whose mod changed", () => {
+    const mod1 = createMod("mod-1", "Mod One");
+    const mod2 = createMod("mod-2", "Mod Two");
+    useModsStore.setState({ mods: [mod1, mod2], state: [] });
+
+    const { result } = renderHook(() => useMappedMods());
+    const before = result.current.mappedMods;
+
+    act(() => {
+      useModsStore
+        .getState()
+        .setMods((prev) =>
+          prev.map((mod) =>
+            mod.key === "mod-2" ? { ...mod, enabled: false } : mod,
+          ),
+        );
+    });
+
+    const after = result.current.mappedMods;
+    expect(after[0]).toBe(before[0]);
+    expect(after[1]).not.toBe(before[1]);
+    expect(after[1].mod.enabled).toBe(false);
+    expect(after[1].deploymentStatus).toBe("disabled");
+  });
 });
