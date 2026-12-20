@@ -33,7 +33,6 @@ const modRowKey = (row: ModRowData) => row.mod.key;
 export default function ModTable() {
   const { t } = useTranslation();
   const tableRef = useRef<DataTableHandle<ModRowData>>(null);
-  const mods = useModsStore((store) => store.mods);
   const { mappedMods, setMappedMods } = useMappedMods();
   const [filter, setFilter] = useState("");
   const selectedModKey = useModsStore((store) => store.selectedModKey);
@@ -41,11 +40,6 @@ export default function ModTable() {
   const getFilteredRows = useCallback(
     () => tableRef.current?.getFilteredRows() ?? [],
     [],
-  );
-
-  const enabledModCount = useMemo(
-    () => mods?.filter((mod) => mod.enabled)?.length || 0,
-    [mods],
   );
 
   const handleDeleteMod = useCallback((modKey: string) => {
@@ -68,12 +62,7 @@ export default function ModTable() {
         name: "enabled",
         selector: (row) => row.mod.enabled,
         align: "center",
-        header: (
-          <EnableAllHeaderCell
-            enabledModCount={enabledModCount}
-            getFilteredRows={getFilteredRows}
-          />
-        ),
+        header: <EnableAllHeaderCell getFilteredRows={getFilteredRows} />,
         cell: ({ row }) => <EnableModCell mod={row.mod} />,
       },
       {
@@ -127,7 +116,10 @@ export default function ModTable() {
         cell: ({ row }) => <ActionsCell row={row} />,
       },
     ],
-    [enabledModCount, getFilteredRows, t],
+    // No `enabledModCount` in here: the header checkbox subscribes to it
+    // itself, so toggling a mod does not rebuild the columns (and with them
+    // every row of the table).
+    [getFilteredRows, t],
   );
 
   const getRowProps = useCallback(

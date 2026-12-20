@@ -55,6 +55,21 @@ function getModStatus(
   return { deploymentStatus, needsDeployment };
 }
 
+/**
+ * Number of enabled mods, i.e. the state of the "enable all" header checkbox.
+ *
+ * The checkbox subscribes to this itself instead of receiving it from
+ * `ModTable`: as a prop it had to be part of the `columns` memo, so toggling
+ * a single mod rebuilt the columns and with them every row of the table.
+ *
+ * @returns How many mods are currently enabled
+ */
+export function useEnabledModCount(): number {
+  return useModsStore(
+    (store) => store.mods.filter((mod) => mod.enabled).length,
+  );
+}
+
 export function useMappedMods() {
   const mods = useModsStore((store) => store.mods);
   const modStates = useModsStore((store) => store.state);

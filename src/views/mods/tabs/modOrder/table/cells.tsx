@@ -10,7 +10,7 @@ import {
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Button, Form, OverlayTrigger, Tooltip } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
-import { ModRowData } from "../useMappedMods";
+import { ModRowData, useEnabledModCount } from "../useMappedMods";
 import {
   getDeploymentStatusTranslation,
   getEndorsementDisplay,
@@ -38,12 +38,14 @@ export function DragHandleCell() {
 }
 
 export function EnableAllHeaderCell(props: {
-  enabledModCount: number;
   getFilteredRows: () => readonly ModRowData[];
 }) {
+  // Subscribed here rather than passed in from `ModTable`, so the count is not
+  // part of the `columns` memo (see `useEnabledModCount`):
+  const enabledModCount = useEnabledModCount();
   return (
     <Form.Check
-      checked={props.enabledModCount > 0}
+      checked={enabledModCount > 0}
       onChange={(ev) => {
         if (ev.target.checked) {
           for (const row of props.getFilteredRows()) {

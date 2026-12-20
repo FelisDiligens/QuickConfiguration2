@@ -5,7 +5,7 @@ import type {
 } from "@/commands/bindings";
 import { useModsStore } from "@/stores/mods";
 import ModTable from "@/views/mods/tabs/modOrder/ModTable";
-import { fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("react-i18next", () => ({
@@ -138,5 +138,47 @@ describe("ModTable", () => {
     fireEvent.keyDown(rows[1], { key: "Enter" });
 
     expect(mocks.selectModByKey).toHaveBeenCalledWith("mod-b");
+  });
+
+  it("reflects the enabled mods in the enable-all header checkbox", () => {
+    const { container } = render(<ModTable />);
+    // Re-queried on every assertion: React replaces the header cell's input
+    // when the header re-renders, so a captured node would go stale.
+    const headerCheckbox = () =>
+      container.querySelector<HTMLInputElement>("thead input[type=checkbox]");
+    expect(headerCheckbox()?.checked).toBe(true);
+
+    // The header cell subscribes to the count itself (it is not part of the
+    // columns memo), so disabling every mod unchecks it:
+    act(() => {
+      useModsStore.setState({
+        mods: useModsStore
+          .getState()
+          .mods.map((mod) => ({ ...mod, enabled: false })),
+      });
+    });
+
+    expect(headerCheckbox()?.checked).toBe(false);
+  });
+
+  it("enables all mods via the enable-all header checkbox", () => {
+    act(() => {
+      useModsStore.setState({
+        mods: useModsStore
+          .getState()
+          .mods.map((mod) => ({ ...mod, enabled: false })),
+      });
+    });
+    const { container } = render(<ModTable />);
+    const headerCheckbox = container.querySelector<HTMLInputElement>(
+      "thead input[type=checkbox]",
+    );
+    expect(headerCheckbox).not.toBeNull();
+
+    if (headerCheckbox) fireEvent.click(headerCheckbox);
+
+    expect(mocks.enableMod).toHaveBeenCalledWith("mod-a");
+    expect(mocks.enableMod).toHaveBeenCalledWith("mod-b");
+    expect(mocks.enableMod).toHaveBeenCalledWith("mod-c");
   });
 });
