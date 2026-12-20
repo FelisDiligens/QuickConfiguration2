@@ -7,6 +7,11 @@ use ini::Ini;
 /// Fixes issue #130 (Windows Path \ gets lost after parsing) for rust-ini,
 /// by simply replacing all occurrences of `\` with `\\`.
 /// Use this function before calling `Ini::load_from_str`.
+///
+/// Note: the returned string always uses `\n` line endings, regardless of
+/// the input's line endings. This is fine for parsing (rust-ini accepts both),
+/// but don't use the output for anything that depends on the original
+/// line-ending style.
 pub fn escape_windows_path_separators<S: AsRef<str>>(s: S) -> String {
     let mut result = String::with_capacity(s.as_ref().len());
     for line in s.as_ref().lines() {
