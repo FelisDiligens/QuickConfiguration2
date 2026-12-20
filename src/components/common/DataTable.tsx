@@ -267,6 +267,15 @@ interface DataTableRowProps<TRow extends RowData, TItem = unknown> {
   setRowRef: (rowId: string, el: HTMLTableRowElement | null) => void;
 }
 
+/** Assigns a DOM node to a React ref, whether it is a callback or an object ref. */
+function assignRef(
+  ref: React.Ref<HTMLTableRowElement> | undefined,
+  el: HTMLTableRowElement | null,
+) {
+  if (typeof ref === "function") ref(el);
+  else if (ref) ref.current = el;
+}
+
 function DataTableRowImpl<TRow extends RowData, TItem = unknown>(
   props: DataTableRowProps<TRow, TItem>,
 ) {
@@ -290,8 +299,7 @@ function DataTableRowImpl<TRow extends RowData, TItem = unknown>(
   const ref = useCallback(
     (el: HTMLTableRowElement | null) => {
       setRowRef(row.id, el);
-      if (typeof userRef === "function") userRef(el);
-      else if (userRef) userRef.current = el;
+      assignRef(userRef, el);
     },
     [setRowRef, row.id, userRef],
   );
@@ -349,9 +357,10 @@ const DataTableRow = memo(
     prev.setRowRef === next.setRowRef,
 ) as typeof DataTableRowImpl;
 
-export default function DataTable<TRow extends RowData, TItem = unknown>(
-  props: DataTableProps<TRow, TItem>,
-) {
+export default function DataTable<TRow extends RowData, TItem = unknown>({
+  ref,
+  ...props
+}: DataTableProps<TRow, TItem>) {
   const { t } = useTranslation();
 
   const { dataKey } = props;
@@ -426,7 +435,7 @@ export default function DataTable<TRow extends RowData, TItem = unknown>(
   const rows = table.getRowModel().rows;
   const sorting = table.state.sorting;
 
-  useImperativeHandle(props.ref, () => ({
+  useImperativeHandle(ref, () => ({
     getFilteredRows: () =>
       Object.freeze(table.getRowModel().rows.map((row) => row.original)),
   }));
