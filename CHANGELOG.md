@@ -1,3 +1,26 @@
+## What's new in v2.0.0-beta.9
+
+This update adds a downloads tab to the mod manager so downloads run in the background, keeps the comments in your ini files when the app saves them, and fixes a few bugs.
+
+- **Added**: A new "Downloads" tab in the mod manager. Downloads (e.g. from NexusMods "Mod Manager Download" links) now run in the background, several at a time, while you keep using the app.
+- **Added**: Finished downloads now wait in the downloads tab until you install them, instead of immediately opening the installation dialog. You can also cancel a running download, delete it, or show the file in its folder there.
+- **Added**: The app remembers which NexusMods download server (CDN) you picked. You can clear that choice in the mod manager settings.
+- **Added**: A "Remove deleted files" button in the downloads tab, which cleans up download entries whose file no longer exists.
+- **Added**: Search fields in the downloads tab and the resource list tab.
+- **Added**: The mod order, resource list and downloads tables can be sorted by clicking a column header.
+- **Improved**: Comments in the ini files are kept when the app saves them. Before, every save removed all comments, including the ones that mods add to `Custom.ini`. (Thanks to [soredake](https://github.com/soredake)!)
+- **Improved**: Saving a setting only changes that one value now and leaves the rest of the file alone (key order, duplicate keys), just like the game does.
+- **Improved**: The ini files are written in a way that an interrupted save can't leave a half-written file behind.
+- **Improved**: Settings on the tweaks page are written to the ini files immediately now, instead of after a short delay.
+- **Improved**: Enabling or disabling a single mod no longer refreshes the whole mod list, so the list should feel faster if you have many mods installed.
+- **Improved**: Repeated errors no longer stack up identical notifications, but update the one that's already showing.
+- **Fixed**: Resource list showing the entries of the previously selected profile after switching profiles.
+- **Fixed**: Download list and installation dialog not showing the file version when updating a mod or installing through a "Mod Manager Download" link.
+- **Fixed**: Read-only ini files being silently replaced on Linux when saving. This also makes the "bypass read-only state when saving" setting work there.
+- **Fixed**: The "Reset to default" and "Set recommended resolution" buttons on the Pip-Boy page setting the wrong height. (Thanks to [waitingmoon](https://github.com/waitingmoon)!)
+- **Fixed**: Screenshot thumbnails piling up as duplicates in the gallery. They now live in a separate "Thumbnails" folder, and the old copies in the game's Photos folder are cleaned up.
+- And also, once again, lots of code cleanup.
+
 ## What's new in v2.0.0-beta.8
 
 This update lets you update outdated mods with one click\*, speeds up deployment for mod folders outside the game folder, makes the migration from v1 recoverable, improves performance, and fixes some bugs.
