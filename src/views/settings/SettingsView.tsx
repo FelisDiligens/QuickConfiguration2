@@ -16,9 +16,14 @@ import {
   RadioRowGroup,
   SwitchRow,
 } from "@/components/common";
+import CreateTranslationModal from "@/components/modals/translations/CreateTranslationModal";
+import EditTranslationModal from "@/components/modals/translations/EditTranslationModal";
+import FillTranslationModal from "@/components/modals/translations/FillTranslationModal";
 import { useTranslationUpdateState } from "@/hooks/translations";
 import { useUpdateCheckState } from "@/hooks/updater";
+import { openModal } from "@/hooks/useModal";
 import { addToast } from "@/hooks/useToasts";
+import { urls } from "@/info";
 import { useTranslationsStore } from "@/lib/i18n/store";
 import { translationUpdateService } from "@/services/translations";
 import { updaterService } from "@/services/updater";
@@ -27,17 +32,20 @@ import { useSettingsStore } from "@/stores/settings";
 import { css } from "@emotion/react";
 import {
   faArrowsRotate,
+  faArrowUpRightFromSquare,
   faChevronRight,
   faDownload,
   faFileCirclePlus,
   faFileLines,
+  faFilePen,
+  faFolderOpen,
   faInfoCircle,
   faRefresh,
   faTriangleExclamation,
+  faWandMagicSparkles,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import * as dialog from "@tauri-apps/plugin-dialog";
-import i18next from "i18next";
+import { open } from "@tauri-apps/plugin-shell";
 import { useEffect, useState } from "react";
 import { ListGroup, Spinner } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
@@ -125,9 +133,10 @@ export default function SettingsView() {
   };
   const translationsDownloadState = useTranslationUpdateState();
   const loadTranslations = useTranslationsStore((s) => s.loadTranslations);
-  const storeCreateTranslationTemplate = useTranslationsStore(
-    (s) => s.createTranslationTemplate,
+  const storeCreateTranslation = useTranslationsStore(
+    (s) => s.createTranslation,
   );
+  const storeFillTranslation = useTranslationsStore((s) => s.fillTranslation);
 
   const translationsPending =
     translationsLoadState.isPending || translationsDownloadState.isPending;
@@ -153,36 +162,87 @@ export default function SettingsView() {
       .catch(console.error);
   };
 
-  const createTranslationTemplate = () => {
-    storeCreateTranslationTemplate(i18next.language)
-      .then((filename) => {
-        dialog
-          .message(
-            t("settings.localization.templateCreated", { file: filename }),
-            {
-              title: t("common.success"),
-              kind: "info",
-            },
-          )
-          .catch((error) =>
-            console.error(`Couldn't show Tauri message dialog: ${error}`),
-          );
-      })
-      .catch((reason) =>
-        dialog
-          .message(
-            t("settings.localization.templateCreated", {
-              reason: commandErrorToString(reason),
-            }),
-            {
-              title: t("errors.anErrorOccurred"),
-              kind: "error",
-            },
-          )
-          .catch((error) =>
-            console.error(`Couldn't show Tauri message dialog: ${error}`),
-          ),
+  const createTranslation = async () => {
+    const result = await openModal(CreateTranslationModal, undefined);
+    if (!result) return;
+    try {
+      const fileName = await storeCreateTranslation(
+        result.key,
+        result.name,
+        result.author,
+        result.baseKey,
       );
+      addToast({
+        title: t("common.success"),
+        text: t("settings.localization.translationCreated", {
+          file: fileName,
+        }),
+        variant: "success",
+      });
+      if (result.openAfter) await commands.openTranslationFile(result.key);
+    } catch (error) {
+      addToast({
+        key: "create-translation-failed",
+        title: t("errors.anErrorOccurred"),
+        text:
+          t("common.error") + ": " + commandErrorToString(error as AnyError),
+        variant: "danger",
+      });
+    }
+  };
+
+  const fillTranslation = async () => {
+    const result = await openModal(FillTranslationModal, undefined);
+    if (!result) return;
+    try {
+      const fileName = await storeFillTranslation(result.key);
+      addToast({
+        title: t("common.success"),
+        text: t("settings.localization.translationFilled", {
+          file: fileName,
+        }),
+        variant: "success",
+      });
+      if (result.openAfter) await commands.openTranslationFile(result.key);
+    } catch (error) {
+      addToast({
+        key: "fill-translation-failed",
+        title: t("errors.anErrorOccurred"),
+        text:
+          t("common.error") + ": " + commandErrorToString(error as AnyError),
+        variant: "danger",
+      });
+    }
+  };
+
+  const editTranslation = async () => {
+    const key = await openModal(EditTranslationModal, undefined);
+    if (!key) return;
+    commands.openTranslationFile(key).catch((error) =>
+      addToast({
+        key: "edit-translation-failed",
+        title: t("errors.anErrorOccurred"),
+        text:
+          t("common.error") + ": " + commandErrorToString(error as AnyError),
+        variant: "danger",
+      }),
+    );
+  };
+
+  const openTranslationsFolder = () => {
+    commands.openSpecialPath("AppTranslationsFolder").catch((error) =>
+      addToast({
+        key: "open-translations-folder-failed",
+        title: t("errors.anErrorOccurred"),
+        text:
+          t("common.error") + ": " + commandErrorToString(error as AnyError),
+        variant: "danger",
+      }),
+    );
+  };
+
+  const openTranslationGuide = () => {
+    open(urls.wiki.pages.translations).catch(console.error);
   };
 
   /* Updater state */
@@ -286,7 +346,6 @@ export default function SettingsView() {
             expandedLabel={t("common.showLess")}
           >
             <ButtonRow
-              center
               onClick={() => downloadTranslations()}
               disabled={translationsPending}
             >
@@ -296,7 +355,6 @@ export default function SettingsView() {
               </span>
             </ButtonRow>
             <ButtonRow
-              center
               onClick={() => loadTranslations()}
               disabled={translationsPending}
             >
@@ -306,13 +364,42 @@ export default function SettingsView() {
               </span>
             </ButtonRow>
             <ButtonRow
-              center
-              onClick={() => createTranslationTemplate()}
+              onClick={() => createTranslation()}
               disabled={translationsPending}
             >
               <FontAwesomeIcon icon={faFileCirclePlus} />
               <span css={css`margin-left: 10px;`}>
-                {t("settings.localization.createTemplateButton")}
+                {t("settings.localization.createTranslationButton")}
+              </span>
+            </ButtonRow>
+            <ButtonRow
+              onClick={() => fillTranslation()}
+              disabled={translationsPending}
+            >
+              <FontAwesomeIcon icon={faWandMagicSparkles} />
+              <span css={css`margin-left: 10px;`}>
+                {t("settings.localization.fillTranslationButton")}
+              </span>
+            </ButtonRow>
+            <ButtonRow
+              onClick={() => editTranslation()}
+              disabled={translationsPending}
+            >
+              <FontAwesomeIcon icon={faFilePen} />
+              <span css={css`margin-left: 10px;`}>
+                {t("settings.localization.editTranslationButton")}
+              </span>
+            </ButtonRow>
+            <ButtonRow onClick={() => openTranslationsFolder()}>
+              <FontAwesomeIcon icon={faFolderOpen} />
+              <span css={css`margin-left: 10px;`}>
+                {t("settings.localization.openTranslationsFolderButton")}
+              </span>
+            </ButtonRow>
+            <ButtonRow onClick={() => openTranslationGuide()}>
+              <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+              <span css={css`margin-left: 10px;`}>
+                {t("settings.localization.openTranslationGuideButton")}
               </span>
             </ButtonRow>
           </AccordionRow>

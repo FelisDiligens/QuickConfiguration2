@@ -1,3 +1,6 @@
+#[cfg(test)]
+pub mod tests;
+
 mod download;
 mod errors;
 mod models;
@@ -11,7 +14,7 @@ use std::{fs, path::Path};
 use camino::Utf8PathBuf;
 use tap::TapFallible;
 
-use crate::utils::{fs_util, paths::get_translation_folder_path};
+use crate::utils::{fs_util, open::open_path, paths::get_translation_folder_path};
 
 fn get_key_from_path<P: AsRef<Path>>(path: P) -> TranslationResult<String> {
     Ok(path
@@ -43,7 +46,7 @@ pub fn get_translation_keys() -> TranslationResult<Vec<String>> {
 
 pub fn save_translation<S: AsRef<str>>(
     file_name: S,
-    translation: Translation,
+    translation: TranslationJson,
 ) -> anyhow::Result<()> {
     let path = get_translation_folder_path().ok_or(anyhow::anyhow!(
         "Translation folder path could not be determined."
@@ -75,6 +78,24 @@ pub fn load_translation<S: AsRef<str>>(key: S) -> TranslationResult<Translation>
         .map(|json| Translation::new(key.to_string(), json))
         .tap_err(|e| log::error!("Couldn't deserialize translation {file_path:?}: {e}"))
         .map_err(|e| TranslationError::parse_error(key, file_name, file_path.as_str(), e))
+}
+
+/// Opens the translation json file (`{key}.json`) from the translations folder
+/// with the default application associated with json files.
+pub fn open_translation_file<S: AsRef<str>>(key: S) -> TranslationResult<()> {
+    let path = get_translation_folder_path().ok_or(anyhow::anyhow!(
+        "Translation folder path could not be determined."
+    ))?;
+    let file_path = path.join(key.as_ref()).with_extension("json");
+    if !file_path.exists() {
+        return Err(anyhow::anyhow!("Translation file doesn't exist: {file_path:?}").into());
+    }
+    let file_path_str = file_path.to_str().ok_or(anyhow::anyhow!(
+        "File path couldn't be converted to string: {file_path:?}"
+    ))?;
+    open_path(file_path_str).tap_err(|e| log::error!("Couldn't open {file_path:?}: {e}"))?;
+    log::trace!("Opened {file_path:?}");
+    Ok(())
 }
 
 /// Load a translation json file (`{key}.json`) from the translations folder, but only return meta data.

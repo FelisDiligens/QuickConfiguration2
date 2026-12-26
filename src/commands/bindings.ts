@@ -407,7 +407,7 @@ async nxmIsRegistered() : Promise<boolean> {
 async getTranslations() : Promise<string[]> {
     return await TAURI_INVOKE("get_translations");
 },
-async saveTranslation(fileName: string, translation: Translation) : Promise<null> {
+async saveTranslation(fileName: string, translation: TranslationJson) : Promise<null> {
     return await TAURI_INVOKE("save_translation", { fileName, translation });
 },
 async loadTranslation(key: string) : Promise<Translation> {
@@ -427,6 +427,9 @@ async checkForTranslationUpdates(lastUpdated: string | null) : Promise<boolean> 
 },
 async downloadTranslations() : Promise<string[]> {
     return await TAURI_INVOKE("download_translations");
+},
+async openTranslationFile(key: string) : Promise<null> {
+    return await TAURI_INVOKE("open_translation_file", { key });
 },
 /**
  * Downloads a file from `download_url` into `download_folder` and returns the downloaded file path.
@@ -904,6 +907,15 @@ export type Theme = "light" | "dark" | "system"
  * Meta data and translation keys.
  */
 export type Translation = { key: string; name: string; author: string; translation: { [key in string]: JsonValue } }
+/**
+ * Contents of the JSON file.
+ * 
+ * Unknown fields are ignored when deserializing (serde default), so files
+ * with additional fields — e.g. a redundant `key` field in files created by
+ * older versions — still load. Don't add `deny_unknown_fields` here; see the
+ * tests in `tests.rs`.
+ */
+export type TranslationJson = { name: string; author: string; translation: { [key in string]: JsonValue } }
 /**
  * Only meta data without the translation keys.
  */

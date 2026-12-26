@@ -3,7 +3,7 @@ use tauri::async_runtime::spawn_blocking;
 
 use crate::{
     commands::errors::{CommandError, CommandResult, SerializableCommandResult},
-    features::translations::{self, Translation, TranslationMeta},
+    features::translations::{self, Translation, TranslationJson, TranslationMeta},
 };
 
 #[tauri::command]
@@ -25,7 +25,10 @@ pub async fn get_translations() -> CommandResult<Vec<String>> {
 #[tauri::command]
 #[specta::specta]
 #[function_name::named]
-pub async fn save_translation(file_name: String, translation: Translation) -> CommandResult<()> {
+pub async fn save_translation(
+    file_name: String,
+    translation: TranslationJson,
+) -> CommandResult<()> {
     log::trace!("Called command {}", function_name!());
     spawn_blocking(move || {
         translations::save_translation(&file_name, translation)
@@ -129,4 +132,20 @@ pub async fn download_translations() -> CommandResult<Vec<String>> {
         .await
         .tap_err(|e| log::error!("Couldn't download translations: {e}"))
         .map_err(CommandError::from)
+}
+
+#[tauri::command]
+#[specta::specta]
+#[function_name::named]
+pub async fn open_translation_file(key: String) -> CommandResult<()> {
+    log::trace!("Called command {}", function_name!());
+    spawn_blocking(move || {
+        translations::open_translation_file(&key)
+            .tap_err(|e| log::error!("Couldn't open translation file for {key}: {e}"))
+            .map_err(CommandError::from)
+    })
+    .await
+    .tap_err(|e| log::error!("Couldn't join handle in {}: {}", function_name!(), e))
+    .map_err(CommandError::from)
+    .flatten()
 }

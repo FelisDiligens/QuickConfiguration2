@@ -1108,12 +1108,45 @@
       "language": "Language",
       "downloadTranslationsButton": "Download and update translations",
       "reloadTranslationsButton": "Reload translations from disk",
-      "createTemplateButton": "Create new template from current translation",
-      "templateCreated": "Created template file: {{file}}",
-      "templateCreationFailed": "Failed to create template file: {{reason}}",
+      "createTranslationButton": "Create a new translation",
+      "fillTranslationButton": "Fill existing translation with new texts",
+      "editTranslationButton": "Edit an existing translation",
+      "openTranslationsFolderButton": "Open the translations folder",
+      "openTranslationGuideButton": "Open the translation guide in the web browser",
+      "translationCreated": "Created translation file: {{file}}",
+      "translationFilled": "Added missing texts to translation file: {{file}}",
       "loadingTranslations": "Loading translations...",
       "downloadingTranslations": "Downloading translations...",
-      "couldNotLoadTranslation": "Couldn't load the translation {{file}}:"
+      "couldNotLoadTranslation": "Couldn't load the translation {{file}}:",
+      "modals": {
+        "noFileTranslations": "No translations found in the translations folder.",
+        "createTranslation": {
+          "title": "Create a new translation",
+          "languageName": "Language name",
+          "isoKey": "ISO key",
+          "isoKeyExplanation": "The ISO key is a short code that identifies the language, based on the ISO 639 standard, e.g. \"en\" for English, \"de\" for German or \"pt-BR\" for Brazilian Portuguese. It is also used as the file name of the translation.",
+          "isoKeyTaken": "A translation with the key \"{{key}}\" already exists.",
+          "isoKeyInvalid": "The ISO key may only contain letters, numbers and dashes, e.g. \"en\" or \"pt-BR\".",
+          "author": "Author name",
+          "baseTranslation": "Base translation",
+          "baseTranslationSubtitle": "The new translation starts with the texts of this translation. Any strings that are missing are filled in with the English texts.",
+          "openAfterCreate": "Open the file in the default app for editing json files after creating it",
+          "createButton": "Create"
+        },
+        "fillTranslation": {
+          "title": "Fill existing translation with new texts",
+          "description": "Adds all texts to the selected translation that are missing compared to the English translation. Existing texts are not changed.",
+          "translation": "Translation",
+          "openAfterFill": "Open the file in the default app for editing json files afterwards",
+          "fillButton": "Fill"
+        },
+        "editTranslation": {
+          "title": "Edit an existing translation",
+          "description": "Opens the selected translation file in the default app for editing json files.",
+          "translation": "Translation",
+          "editButton": "Edit"
+        }
+      }
     },
     "theme": {
       "title": "Theme",

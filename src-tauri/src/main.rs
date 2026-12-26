@@ -121,6 +121,7 @@ fn main() {
             commands::translations::load_all_translation_metadata,
             commands::translations::check_for_translation_updates,
             commands::translations::download_translations,
+            commands::translations::open_translation_file,
             commands::downloads::download::download_with_progress,
             commands::downloads::downloads_get_downloads,
             commands::downloads::downloads_add_download,

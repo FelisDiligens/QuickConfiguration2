@@ -39,8 +39,13 @@ impl From<Translation> for TranslationMeta {
     }
 }
 
-/// Contents of the JSON file
-#[derive(Debug, Serialize, Deserialize)]
+/// Contents of the JSON file.
+///
+/// Unknown fields are ignored when deserializing (serde default), so files
+/// with additional fields — e.g. a redundant `key` field in files created by
+/// older versions — still load. Don't add `deny_unknown_fields` here; see the
+/// tests in `tests.rs`.
+#[derive(Debug, Serialize, Deserialize, Type)]
 pub struct TranslationJson {
     pub name: String,
     pub author: String,

@@ -14,6 +14,8 @@ export const urls = {
     pages: {
       nexusmodsLoginFailed:
         "https://github.com/FelisDiligens/QuickConfiguration2/wiki/Troubleshooting:-Login-with-NexusMods-failed",
+      translations:
+        "https://github.com/FelisDiligens/QuickConfiguration2/wiki/Translations",
     },
   },
   nexusmods: {

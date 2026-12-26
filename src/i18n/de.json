@@ -1108,12 +1108,45 @@
       "language": "Sprache",
       "downloadTranslationsButton": "Übersetzungen herunterladen und aktualisieren",
       "reloadTranslationsButton": "Übersetzungen von der Festplatte neuladen",
-      "createTemplateButton": "Neue Vorlage von der aktuellen Übersetzung erstellen",
-      "templateCreated": "Vorlagedatei erstellt: {{file}}",
-      "templateCreationFailed": "Vorlagedatei konnte nicht erstellt werden: {{reason}}",
+      "createTranslationButton": "Neue Übersetzung erstellen",
+      "fillTranslationButton": "Vorhandene Übersetzung mit neuen Texten füllen",
+      "editTranslationButton": "Vorhandene Übersetzung bearbeiten",
+      "openTranslationsFolderButton": "Übersetzungsordner öffnen",
+      "openTranslationGuideButton": "Übersetzungsanleitung im Webbrowser öffnen",
+      "translationCreated": "Übersetzungsdatei erstellt: {{file}}",
+      "translationFilled": "Fehlende Texte zur Übersetzungsdatei hinzugefügt: {{file}}",
       "loadingTranslations": "Übersetzungen werden geladen...",
       "downloadingTranslations": "Übersetzungen werden heruntergeladen...",
-      "couldNotLoadTranslation": "Die Übersetzung {{file}} konnte nicht geladen werden:"
+      "couldNotLoadTranslation": "Die Übersetzung {{file}} konnte nicht geladen werden:",
+      "modals": {
+        "noFileTranslations": "Keine Übersetzungen im Übersetzungsordner gefunden.",
+        "createTranslation": {
+          "title": "Neue Übersetzung erstellen",
+          "languageName": "Name der Sprache",
+          "isoKey": "ISO-Schlüssel",
+          "isoKeyExplanation": "Der ISO-Schlüssel ist ein kurzer Code, der die Sprache identifiziert, basierend auf dem ISO-639-Standard, z. B. \"en\" für Englisch, \"de\" für Deutsch oder \"pt-BR\" für Brasilianisches Portugiesisch. Er wird auch als Dateiname der Übersetzung verwendet.",
+          "isoKeyTaken": "Eine Übersetzung mit dem Schlüssel \"{{key}}\" existiert bereits.",
+          "isoKeyInvalid": "Der ISO-Schlüssel darf nur Buchstaben, Zahlen und Bindestriche enthalten, z. B. \"en\" oder \"pt-BR\".",
+          "author": "Name des Autors",
+          "baseTranslation": "Grundlage",
+          "baseTranslationSubtitle": "Die neue Übersetzung übernimmt die Texte dieser Übersetzung. Fehlende Texte werden mit den englischen Texten aufgefüllt.",
+          "openAfterCreate": "Datei nach dem Erstellen im Standardprogramm zum Bearbeiten von JSON-Dateien öffnen",
+          "createButton": "Erstellen"
+        },
+        "fillTranslation": {
+          "title": "Vorhandene Übersetzung mit neuen Texten füllen",
+          "description": "Fügt der ausgewählten Übersetzung alle Texte hinzu, die im Vergleich zur englischen Übersetzung fehlen. Vorhandene Texte werden nicht verändert.",
+          "translation": "Übersetzung",
+          "openAfterFill": "Datei anschließend im Standardprogramm zum Bearbeiten von JSON-Dateien öffnen",
+          "fillButton": "Füllen"
+        },
+        "editTranslation": {
+          "title": "Vorhandene Übersetzung bearbeiten",
+          "description": "Öffnet die ausgewählte Übersetzungsdatei im Standardprogramm zum Bearbeiten von JSON-Dateien.",
+          "translation": "Übersetzung",
+          "editButton": "Bearbeiten"
+        }
+      }
     },
     "theme": {
       "title": "Farbschema",
